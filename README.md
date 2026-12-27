@@ -6,11 +6,9 @@ Is this image AI? Drop in a picture and check it for the hidden label or pattern
 
 Free, no account, and your picture never leaves your device.
 
-![Left: a picture that looks pure white. Right: the same picture with the contrast turned up, showing rows of cats.](docs/hidden-pattern.png)
+![Left: an AI picture of an orange and white cat under cherry blossoms. Right: the same picture in the dark, covered by a grid of glowing green marks.](docs/cat-pattern.jpg)
 
-We made this picture ourselves to show the idea. The left side looks pure white, but there are cats in it. Their pixels are darker by just 1 step out of 255, too little for your eyes to notice. Turn the contrast up and they appear.
-
-AI models can hide a watermark in a similar way, usually with shapes that look more like noise than cats.
+*The watermark on the right is an illustration. Real ones are much fainter, and each AI model can leave a different one. Cat picture: [SpacePrompts](https://www.spaceprompts.com/).*
 
 ## What is a hidden pattern?
 
@@ -51,7 +49,7 @@ It's a modest tool. It has no secret key and no AI model. It does three simple c
 3. Average the calmest squares together. The picture itself cancels out, and whatever repeats stays.
 4. Compare the result with patterns we measured in AI pictures.
 
-**3. Look for a large pattern.** This is a grid of faint blobs we found in some plain AI pictures. It repeats 14 times across a 1024-pixel picture. The tool measures how strong that exact rhythm is, compared with the rhythms next to it.
+**3. Look for a large pattern.** This is a grid of faint blobs, a bit like the one in the illustration. We found it in some plain AI pictures. It repeats 14 times across a 1024-pixel picture. The tool measures how strong that exact rhythm is, compared with the rhythms next to it.
 
 When a pattern matches, the tool draws it on top of your picture so you can see it.
 
