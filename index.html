@@ -1,0 +1,928 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>AI Image Detector: Is This Image AI? Free Check</title>
+<meta name="description" content="Free AI image detector. Drop in a photo to check it for a hidden AI label or pattern. Your picture is never uploaded.">
+<link rel="canonical" href="https://am1n3x.github.io/ai-image-detector/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI Image Detector: Is This Image AI? Free Check">
+<meta property="og:description" content="Free AI image detector. Drop in a photo to check it for a hidden AI label or pattern. Your picture is never uploaded.">
+<meta property="og:url" content="https://am1n3x.github.io/ai-image-detector/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='3' width='24' height='26' fill='%23fff' stroke='%23372fa8' stroke-width='2'/%3E%3Crect x='8' y='7' width='16' height='14' fill='%23372fa8'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --table: #c8d3db; --ink: #15293b; --soft: #3b5163; --line: #8a9ca9; --button: #15293b; --button-ink: #fff;
+  --paper: #fcfdfe; --paper-ink: #1b2a36; --paper-soft: #52626f; --paper-line: #d3dbe1;
+  --violet: #372fa8; --red: #ad1f2b; --pencil: #51606c; --green: #1c6b48;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --table: #1d2933; --ink: #e8eff4; --soft: #b3c2cd; --line: #5d7180; --button: #e8eff4; --button-ink: #15293b; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100svh; overflow-wrap: break-word; background: var(--table); color: var(--ink); font: 1.0625rem/1.55 "Avenir Next", "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", sans-serif; }
+main { max-width: 76rem; margin: 0 auto; padding: clamp(1rem, 2.5vw, 1.75rem) clamp(1rem, 3vw, 2rem) 3rem; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1.5rem; min-height: 4rem; text-align: center; }
+h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.05; letter-spacing: -.035em; font-weight: 700; }
+.intro { max-width: 40rem; margin: .25rem auto 1.25rem; color: var(--soft); text-align: center; text-wrap: balance; }
+.loaded .intro { display: none; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; }
+@media (prefers-color-scheme: dark) { :focus-visible, .choose label:has(:focus-visible) { outline-color: #b9b4ff !important; } }
+
+/* The picture, printed on paper, in the middle of the page. */
+.print { position: relative; z-index: 1; width: fit-content; max-width: 100%; margin: .75rem auto 0; background: var(--paper); color: var(--paper-ink); padding: .75rem; box-shadow: 0 1px 1px #0b1a2640, 0 14px 30px -12px #0b1a2680; }
+.picture { display: grid; place-items: center; background: #e6ecf0; outline: 1px solid #15293b30; }
+.picture.empty { width: min(60rem, 100vw - 3.5rem); height: 52svh; min-height: 14rem; cursor: pointer; }
+.picture p { margin: 0; padding: 1.5rem; text-align: center; color: var(--paper-soft); font-size: 1.1875rem; }
+.over .picture { background: #d9d6f7; }
+
+/* Before and after: --cut is where the original stops and the pattern starts. */
+@property --cut { syntax: "<percentage>"; inherits: true; initial-value: 100%; }
+.stage { --cut: 100%; position: relative; width: min(100vw - 3.5rem, 70rem, 66svh * var(--ratio, 1)); aspect-ratio: var(--ratio, 1); overflow: hidden; line-height: 0; user-select: none; -webkit-user-select: none; }
+.stage img, .stage .layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage .layer { clip-path: inset(0 0 0 var(--cut)); }
+.stage img { -webkit-touch-callout: none; }
+.stage.comparing { cursor: ew-resize; touch-action: pan-y pinch-zoom; }
+.stage.reveal { transition: --cut .9s cubic-bezier(.3, .7, .2, 1); }
+.stage input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.handle { position: absolute; inset: 0 auto 0 var(--cut); width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 0 1px #15293b80; pointer-events: none; }
+.handle svg { position: absolute; top: 50%; left: 50%; width: 3rem; height: 3rem; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; color: #15293b; box-shadow: 0 0 0 1px #15293b80, 0 4px 14px #0b1a2680; }
+.stage input:focus-visible ~ .handle svg { outline: 4px solid var(--violet); outline-offset: 2px; }
+.side { position: absolute; inset: 0; pointer-events: none; }
+.side span { position: absolute; bottom: .75rem; padding: .3rem .65rem; border-radius: 3px; background: #15293be0; color: #fff; font-size: .9375rem; line-height: 1.35; white-space: nowrap; }
+.side.before { clip-path: inset(0 calc(100% - var(--cut)) 0 0); } .side.before span { left: .75rem; }
+.side.after { clip-path: inset(0 0 0 var(--cut)); } .side.after span { right: .75rem; }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1.5rem; margin-top: 1rem; }
+.choose input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.choose label:has(:focus-visible) { outline: 3px solid var(--violet); outline-offset: 3px; }
+.choose { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1.25rem; }
+.choose label { cursor: pointer; background: var(--button); color: var(--button-ink); padding: .5rem 1.1rem; font-weight: 600; border-radius: 3px; }
+.choose label:hover { opacity: .88; }
+.caption { max-width: 44rem; margin: .75rem auto 0; min-height: 3.1em; text-align: center; text-wrap: balance; color: var(--soft); }
+[hidden] { display: none !important; }
+
+/* Side by side: the tile found in this picture and the known one. */
+.match { display: grid; grid-template-columns: repeat(2, minmax(0, 8.5rem)) minmax(0, 1fr); gap: .6rem 1rem; margin: 1rem 0; padding-top: 1rem; border-top: 1px solid var(--paper-line); }
+.back .match :is(h2, p, .meter) { grid-column: 1 / -1; margin: 0; }
+.match figure { margin: 0; }
+.match canvas { display: block; width: 100%; aspect-ratio: 1; image-rendering: pixelated; }
+.match figcaption { margin-top: .3rem; font-size: .9375rem; color: var(--paper-soft); }
+.meter { position: relative; height: .75rem; background: #d9e0e6; }
+.meter i { position: absolute; inset: 0 auto 0 0; background: #5b6b7a; }
+.meter.hit i { background: var(--violet); }
+.meter b { position: absolute; inset: -.25rem auto -.25rem; width: 2px; background: #15293b; }
+
+/* The details, printed on a slip of paper that comes out of a slot. */
+.more { padding: .4rem 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
+.more:hover { text-decoration-thickness: 2px; }
+#answer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1.25rem; }
+#answer:empty { display: none; }
+.slip { width: min(31rem, 100vw - 1.5rem); max-width: none; max-height: none; margin: clamp(.75rem, 7svh, 4.5rem) auto auto; padding: 0; border: 0; background: none; color: var(--paper-ink); overflow: visible; overscroll-behavior: contain; }
+.slip::backdrop { background: #0b1a26a6; overflow: hidden; overscroll-behavior: contain; transition: background-color .2s; }
+@starting-style { .slip[open]::backdrop { background: #0b1a2600; } }
+.slot { position: relative; z-index: 1; display: flex; justify-content: flex-end; padding: .4rem .5rem; border-radius: 6px; background: #15293b; box-shadow: inset 0 -5px 0 -1px #07121b, 0 0 0 1px #ffffff2e; }
+.slot button { padding: .35rem .8rem .5rem; border: 0; border-radius: 3px; background: none; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.slot button:hover { background: #ffffff1f; }
+.slot button:focus-visible { outline-color: #b9b4ff; outline-offset: -2px; }
+.feed { margin: -4px .75rem 0; max-height: calc(100svh - clamp(.75rem, 7svh, 4.5rem) - 4.25rem); overflow: hidden auto; overscroll-behavior: contain; }
+.back { --tooth: 14px; background: var(--paper); padding: 2rem clamp(1.25rem, 5vw, 2rem) 2.25rem; -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / var(--tooth) 100%; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / var(--tooth) 100%; }
+.back h1 { margin: 0 0 .6rem; font-size: 1.625rem; line-height: 1.15; letter-spacing: -.02em; color: var(--tone); text-wrap: balance; }
+@media (prefers-reduced-motion: no-preference) {
+  .slip[open] .back { animation: feed .85s steps(17) both; }
+  @keyframes feed { from { transform: translateY(-100%); } }
+}
+.stamp { display: inline-block; margin: 0; padding: .28em .55em .3em; font-size: clamp(1.25rem, 3vw, 1.75rem); line-height: 1.12; font-weight: 700; letter-spacing: -.015em; border: 3px solid; border-radius: 4px; transform: rotate(-1.6deg); color: var(--tone); background: var(--paper); text-wrap: balance; animation: stamp .28s cubic-bezier(.2, .8, .2, 1); }
+@keyframes stamp { from { transform: rotate(-1.6deg) scale(1.35); opacity: 0; } }
+[data-tone=ai] { --tone: var(--red); } [data-tone=bad] { --tone: var(--red); } [data-tone=none] { --tone: var(--pencil); } [data-tone=ok] { --tone: var(--green); }
+.back p { margin: 0 0 1rem; } .back > :last-child { margin-bottom: 0; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1.25rem; margin: 1rem 0; padding-top: 1rem; border-top: 1px solid var(--paper-line); }
+dt { color: var(--paper-soft); } dd { margin: 0; overflow-wrap: anywhere; }
+.back h2 { margin: 1.5rem 0 .4rem; font-size: 1.0625rem; } .back ul { margin: 0 0 1rem; padding-left: 1.15rem; } .back li { margin: .25rem 0; }
+.help { margin: 3rem auto 0; max-width: 40rem; color: var(--soft); }
+.help h2 { font-size: 1.25rem; margin: 0 0 .5rem; color: var(--ink); } .help p { margin: 0 0 .8rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Fingers instead of a mouse: bigger targets, and words that fit. */
+.by-touch { display: none; }
+button, .picture, .choose label { -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse) {
+  .by-mouse { display: none; } .by-touch { display: inline; }
+  .choose label, .more, .slot button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; }
+}
+/* Phones held upright: every control sits at the bottom, where the thumb is, and the picture gets the rest of the screen. */
+@media (max-width: 40rem) and (min-height: 30rem) {
+  :root { --bar: 4.5rem; --low: env(safe-area-inset-bottom, 0px); scroll-padding-bottom: calc(var(--bar) + var(--low)); }
+  main { padding: max(.75rem, env(safe-area-inset-top, 0px)) 1rem calc(var(--bar) + var(--low) + 1.5rem); }
+  .loaded header { min-height: 2.75rem; gap: .4rem .9rem; } .loaded h1 { font-size: 1.25rem; letter-spacing: -.02em; } .loaded .stamp { font-size: 1.0625rem; border-width: 2px; }
+  .loaded .print { margin-top: .5rem; } .print { padding: .5rem; }
+  .picture.empty { width: calc(100vw - 3rem); height: max(14rem, 100svh - 20rem); }
+  .stage { width: min(100vw - 3rem, max(14rem, 100svh - var(--bar) - var(--low) - 7rem) * var(--ratio, 1)); }
+  @keyframes stamp { from { transform: rotate(-1.6deg) scale(1.08); opacity: 0; } }
+  .tools { position: fixed; z-index: 2; inset: auto 0 0; flex-direction: column; align-items: stretch; gap: .5rem; margin: 0; padding: .75rem 1rem calc(.75rem + var(--low)); background: var(--table); box-shadow: 0 -1px 0 var(--line); }
+  .choose label, .choose .more { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; font-size: clamp(.9375rem, 4.6vw, 1.0625rem); }
+  .choose { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; } .choose label, .choose .more { min-height: 3rem; padding: .5rem; }
+  .choose .more { border-radius: 3px; border: 2px solid var(--ink); text-decoration: none; }
+  /* The slip comes up out of a slot at the bottom, so Close is under the thumb too. */
+  .slip { margin: auto auto max(.75rem, var(--low)); } .slip[open] { display: flex; flex-direction: column-reverse; }
+  .slot { padding: .55rem .5rem .4rem; box-shadow: inset 0 5px 0 -1px #07121b, 0 0 0 1px #ffffff2e; } .slot button { flex: 1; min-height: 3rem; background: #ffffff1a; }
+  .feed { margin: 0 .75rem -4px; max-height: calc(100svh - 6.5rem - var(--low)); }
+  .back { padding: 2.25rem 1.25rem 1.75rem; -webkit-mask-image: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg); mask-image: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg); }
+  @media (prefers-reduced-motion: no-preference) { .slip[open] .back { animation-name: feed-up; } }
+}
+@keyframes feed-up { from { transform: translateY(100%); } }
+@media (max-width: 30rem) { dl { grid-template-columns: 1fr; gap: 0; } dd { margin-bottom: .6rem; } }
+@media (prefers-reduced-motion: reduce) { .stamp { animation: none; } .stage.reveal { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>AI Image Detector</h1><div id="answer"></div></header>
+  <p class="intro">Is this image AI? Choose a picture to check it for the hidden label or pattern that many AI tools leave.</p>
+  <div class="print" id="print">
+    <div class="picture empty" id="picture"><p><span class="by-mouse">Drop a picture here, or click to choose one</span><span class="by-touch">Tap to choose a picture</span></p></div>
+  </div>
+  <div class="tools">
+    <div class="choose" id="choose">
+      <label><input type="file" id="file" accept="image/jpeg,image/png,image/webp">Choose a picture</label>
+    </div>
+  </div>
+  <p class="caption" id="caption" aria-live="polite">JPG, PNG or WebP.</p>
+  <p class="sr" id="say" aria-live="polite"></p>
+  <section class="help">
+    <h2>What this can and can't tell you</h2>
+    <p>Your picture stays on your device. This page can't send it anywhere.</p>
+    <p>It reads the signed label that many AI tools add to their pictures. It checks who signed the label and whether the picture has changed since.</p>
+    <p>With no label, it compares the picture's hidden pattern with one we measured in AI pictures. Resizing, compressing or taking a screenshot usually destroys that pattern.</p>
+    <p>Screenshots and many apps remove the label too. A picture with no label and no pattern can be real or AI.</p>
+  </section>
+</main>
+<dialog class="slip" id="slip" closedby="any" aria-labelledby="slip-title">
+  <div class="slot"><button type="button" id="close" autofocus>Close</button></div>
+  <div class="feed" id="feed" tabindex="0" role="region" aria-label="Details"><div class="back" id="back"></div></div>
+</dialog>
+<script id="core">
+// Reads and verifies Content Credentials (C2PA) in JPG, PNG and WebP files. No network, no dependencies.
+const LabelReader = (() => {
+  const te = new TextEncoder(), td = new TextDecoder();
+  const u32 = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+  const ascii = (b, o, n) => String.fromCharCode(...b.subarray(o, o + n));
+  const concat = (parts) => {
+    const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
+    let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  };
+  const same = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+  // --- 1. Find the label inside the file. `ranges` are the bytes the label occupies. ---
+  function findJpeg(b) {
+    const groups = new Map(), ranges = new Map();
+    let i = 2;
+    while (i + 4 <= b.length && b[i] === 0xff) {
+      const m = b[i + 1];
+      if (m === 0xff) { i++; continue; }
+      if (m === 0xda || m === 0xd9) break;
+      const len = (b[i + 2] << 8) | b[i + 3], end = i + 2 + len;
+      if (len < 2 || end > b.length) break;
+      if (m === 0xeb && len >= 18 && b[i + 4] === 0x4a && b[i + 5] === 0x50) {
+        const id = (b[i + 6] << 8) | b[i + 7], seq = u32(b, i + 8);
+        const header = u32(b, i + 12) === 1 ? 16 : 8;
+        if (!groups.has(id)) { groups.set(id, []); ranges.set(id, []); }
+        groups.get(id).push([seq, b.subarray(i + 12 + (seq === 1 ? 0 : header), end)]);
+        ranges.get(id).push([i, end]);
+      }
+      i = end;
+    }
+    for (const [id, parts] of groups) {
+      const data = concat(parts.sort((x, y) => x[0] - y[0]).map((p) => p[1]));
+      if (ascii(data, 4, 4) === 'jumb') return { data, ranges: ranges.get(id) };
+    }
+    return null;
+  }
+  function findPng(b) {
+    let i = 8;
+    while (i + 12 <= b.length) {
+      const len = u32(b, i), end = i + 12 + len;
+      if (end > b.length) break;
+      if (ascii(b, i + 4, 4) === 'caBX') return { data: b.subarray(i + 8, i + 8 + len), ranges: [[i, end]] };
+      i = end;
+    }
+    return null;
+  }
+  function findWebp(b) {
+    let i = 12;
+    while (i + 8 <= b.length) {
+      const len = b[i + 4] | (b[i + 5] << 8) | (b[i + 6] << 16) | (b[i + 7] * 2 ** 24);
+      const end = i + 8 + len + (len & 1);
+      if (ascii(b, i, 4) === 'C2PA') return { data: b.subarray(i + 8, i + 8 + len), ranges: [[i, Math.min(end, b.length)]] };
+      i = end;
+    }
+    return null;
+  }
+  function fileType(b) {
+    if (b[0] === 0xff && b[1] === 0xd8) return 'JPG';
+    if (b[0] === 0x89 && ascii(b, 1, 3) === 'PNG') return 'PNG';
+    if (ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP') return 'WebP';
+    return null;
+  }
+
+  // --- 2. Unpack the label: JUMBF boxes holding CBOR. ---
+  function boxes(b, depth = 0) {
+    const out = [];
+    let i = 0;
+    while (i + 8 <= b.length) {
+      let len = u32(b, i), head = 8;
+      const type = ascii(b, i + 4, 4);
+      if (len === 1) { len = u32(b, i + 8) * 2 ** 32 + u32(b, i + 12); head = 16; }
+      if (len === 0) len = b.length - i;
+      if (len < head || i + len > b.length) throw new Error('damaged label');
+      const body = b.subarray(i + head, i + len), box = { type, body };
+      if (type === 'jumb' && depth < 12) {
+        box.children = boxes(body, depth + 1);
+        const d = box.children[0];
+        if (d && d.type === 'jumd' && d.body[16] & 2) {
+          const end = d.body.indexOf(0, 17);
+          box.label = td.decode(d.body.subarray(17, end < 0 ? undefined : end));
+        }
+      }
+      out.push(box); i += len;
+    }
+    return out;
+  }
+  const child = (box, label) => box?.children?.find((c) => c.label === label || (label instanceof RegExp && label.test(c.label ?? '')));
+  const content = (box) => box?.children?.find((c) => c.type === 'cbor')?.body;
+
+  function cbor(b) {
+    let i = 0;
+    const need = (n) => { if (i + n > b.length) throw new Error('damaged label'); };
+    function size(ai) {
+      if (ai < 24) return ai;
+      const n = { 24: 1, 25: 2, 26: 4, 27: 8 }[ai];
+      if (!n) throw new Error('damaged label');
+      need(n); let v = 0; for (let k = 0; k < n; k++) v = v * 256 + b[i++]; return v;
+    }
+    function item(depth) {
+      if (depth > 40) throw new Error('damaged label');
+      need(1); const h = b[i++], mt = h >> 5, ai = h & 31;
+      if (mt === 7) {
+        if (ai === 20 || ai === 21) return ai === 21;
+        if (ai === 25 || ai === 26 || ai === 27) {
+          const n = 2 ** (ai - 24); need(n);
+          const dv = new DataView(b.buffer, b.byteOffset + i, n); i += n;
+          return n === 8 ? dv.getFloat64(0) : n === 4 ? dv.getFloat32(0) : null;
+        }
+        if (ai === 24) i++;
+        return ai === 31 ? BREAK : null;
+      }
+      if (ai === 31) {
+        const acc = []; let v;
+        while ((v = item(depth + 1)) !== BREAK) acc.push(v);
+        if (mt === 2) return concat(acc);
+        if (mt === 3) return acc.join('');
+        if (mt === 4) return acc;
+        const m = new Map(); for (let k = 0; k + 1 < acc.length; k += 2) m.set(acc[k], acc[k + 1]); return m;
+      }
+      const n = size(ai);
+      if (mt === 0) return n;
+      if (mt === 1) return -1 - n;
+      if (mt === 2 || mt === 3) { need(n); const s = b.subarray(i, i + n); i += n; return mt === 2 ? s : td.decode(s); }
+      if (mt === 4) { need(n); return Array.from({ length: n }, () => item(depth + 1)); }
+      if (mt === 5) { need(n); const m = new Map(); for (let k = 0; k < n; k++) { const key = item(depth + 1); m.set(key, item(depth + 1)); } return m; }
+      return item(depth + 1); // tag: keep the value
+    }
+    const BREAK = Symbol('break');
+    return item(0);
+  }
+
+  // --- 3. Certificates: just enough DER to walk a chain up to a trusted issuer. ---
+  function der(b, o = 0) {
+    let len = b[o + 1], h = 2;
+    if (len & 0x80) { const n = len & 0x7f; len = 0; for (let k = 0; k < n; k++) len = len * 256 + b[o + 2 + k]; h = 2 + n; }
+    if (o + h + len > b.length) throw new Error('damaged certificate');
+    return { tag: b[o], body: b.subarray(o + h, o + h + len), raw: b.subarray(o, o + h + len), end: o + h + len };
+  }
+  function kids(node) { const out = []; let o = 0; while (o < node.body.length) { const n = der(node.body, o); out.push(n); o = n.end; } return out; }
+  const hex = (b) => [...b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  const OID = { org: '55040a', cn: '550403', basic: '551d13', p256: '2a8648ce3d030107', p384: '2b81040022', p521: '2b81040023',
+    es256: '2a8648ce3d040302', es384: '2a8648ce3d040303', es512: '2a8648ce3d040304',
+    rs256: '2a864886f70d01010b', rs384: '2a864886f70d01010c', rs512: '2a864886f70d01010d' };
+  function parseCert(raw) {
+    const [tbs, alg, sig] = kids(der(raw)), f = kids(tbs), s = f[0].tag === 0xa0 ? 1 : 0;
+    const subject = f[s + 4], name = {};
+    for (const rdn of kids(subject)) for (const av of kids(rdn)) {
+      const [k, v] = kids(av), id = hex(k.body);
+      if (id === OID.org) name.org = td.decode(v.body); if (id === OID.cn) name.cn = td.decode(v.body);
+    }
+    const spki = f[s + 5], keyAlg = kids(kids(spki)[0]);
+    const ext = f.find((n) => n.tag === 0xa3);
+    const isCA = !!ext && kids(kids(ext)[0]).some((e) => {
+      const p = kids(e); if (hex(p[0].body) !== OID.basic) return false;
+      const flag = kids(der(p[p.length - 1].body))[0]; return !!flag && flag.tag === 1 && flag.body[0] !== 0;
+    });
+    return { tbs: tbs.raw, issuer: f[s + 2].raw, subject: subject.raw, name, spki: spki.raw, isCA,
+      curve: keyAlg[1]?.tag === 6 ? hex(keyAlg[1].body) : null, sigAlg: hex(kids(alg)[0].body), sig: sig.body.subarray(1) };
+  }
+  const curveInfo = { [OID.p256]: ['P-256', 32], [OID.p384]: ['P-384', 48], [OID.p521]: ['P-521', 66] };
+  function rawEcdsa(sig, n) {
+    const out = new Uint8Array(n * 2);
+    kids(der(sig)).forEach((v, k) => { let x = v.body; while (x.length > n && x[0] === 0) x = x.subarray(1); out.set(x, (k + 1) * n - x.length); });
+    return out;
+  }
+  async function certSignedBy(cert, spki, curve) {
+    const S = crypto.subtle, a = cert.sigAlg;
+    if ([OID.es256, OID.es384, OID.es512].includes(a)) {
+      const [named, n] = curveInfo[curve] ?? []; if (!named) return false;
+      const key = await S.importKey('spki', spki, { name: 'ECDSA', namedCurve: named }, false, ['verify']);
+      const hash = { [OID.es256]: 'SHA-256', [OID.es384]: 'SHA-384', [OID.es512]: 'SHA-512' }[a];
+      return S.verify({ name: 'ECDSA', hash }, key, rawEcdsa(cert.sig, n), cert.tbs);
+    }
+    const hash = { [OID.rs256]: 'SHA-256', [OID.rs384]: 'SHA-384', [OID.rs512]: 'SHA-512' }[a];
+    if (!hash) return false;
+    const key = await S.importKey('spki', spki, { name: 'RSASSA-PKCS1-v1_5', hash }, false, ['verify']);
+    return S.verify('RSASSA-PKCS1-v1_5', key, cert.sig, cert.tbs);
+  }
+  async function trusted(chain, anchors) {
+    let cur = chain[0];
+    for (let step = 0; step < 6; step++) {
+      for (const a of anchors) {
+        if (step > 0 && same(a.subject, cur.subject) && same(a.spki, cur.spki)) return true;
+        if (same(a.subject, cur.issuer) && await certSignedBy(cur, a.spki, a.curve).catch(() => false)) return true;
+      }
+      let next = null;
+      for (const c of chain) if (c !== cur && c.isCA && same(c.subject, cur.issuer) && await certSignedBy(cur, c.spki, c.curve).catch(() => false)) { next = c; break; }
+      if (!next) return false;
+      cur = next;
+    }
+    return false;
+  }
+  function loadAnchors(list) {
+    return list.map(([s, k]) => { const spki = unb64(k), alg = kids(kids(der(spki))[0]); return { subject: unb64(s), spki, curve: alg[1]?.tag === 6 ? hex(alg[1].body) : null }; });
+  }
+
+  // --- 4. Check the signature, the statements and the picture's fingerprint. ---
+  const HASH = { sha256: 'SHA-256', sha384: 'SHA-384', sha512: 'SHA-512' };
+  const digest = async (alg, data) => new Uint8Array(await crypto.subtle.digest(HASH[alg] ?? 'SHA-256', data));
+  const bstr = (b) => { const n = b.length; return concat([n < 24 ? Uint8Array.of(0x40 | n) : n < 256 ? Uint8Array.of(0x58, n) : n < 65536 ? Uint8Array.of(0x59, n >> 8, n & 255) : Uint8Array.of(0x5a, n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255), b]); };
+  async function checkSignature(claimBytes, sigBytes, anchors) {
+    const [prot, unprot, , sig] = cbor(sigBytes), p = cbor(prot);
+    const alg = p.get(1);
+    let certs = p.get(33) ?? unprot.get?.(33) ?? p.get('x5chain') ?? unprot.get?.('x5chain');
+    if (certs instanceof Uint8Array) certs = [certs];
+    const chain = certs.map((c) => parseCert(c)), leaf = chain[0];
+    const msg = concat([Uint8Array.of(0x84, 0x6a), te.encode('Signature1'), bstr(prot), Uint8Array.of(0x40), bstr(claimBytes)]);
+    let spec, use;
+    if ([-7, -35, -36].includes(alg)) {
+      spec = { name: 'ECDSA', namedCurve: curveInfo[leaf.curve]?.[0] };
+      use = { name: 'ECDSA', hash: { '-7': 'SHA-256', '-35': 'SHA-384', '-36': 'SHA-512' }[alg] };
+    } else if ([-37, -38, -39].includes(alg)) {
+      const [hash, saltLength] = { '-37': ['SHA-256', 32], '-38': ['SHA-384', 48], '-39': ['SHA-512', 64] }[alg];
+      spec = { name: 'RSA-PSS', hash }; use = { name: 'RSA-PSS', saltLength };
+    } else if (alg === -8) { spec = use = { name: 'Ed25519' }; }
+    let valid = null; // null means this browser can't check it
+    try { valid = await crypto.subtle.verify(use, await crypto.subtle.importKey('spki', leaf.spki, spec, false, ['verify']), sig, msg); } catch { /* unsupported key type */ }
+    return { valid, trusted: valid === true && await trusted(chain, anchors), signer: leaf.name.org || leaf.name.cn || 'an unnamed signer' };
+  }
+  async function checkPicture(bytes, ranges, h) {
+    const ex = (h.get('exclusions') ?? []).map((e) => [e.get('start'), e.get('start') + e.get('length')]).sort((a, b) => a[0] - b[0]);
+    // The fingerprint may only skip the label itself, otherwise it could hide a changed picture.
+    const inside = ([s, e]) => { let at = s; for (const [rs, re] of ranges) if (rs <= at && at < re) at = re; return at >= e; };
+    if (!ex.every(inside)) return false;
+    const keep = []; let at = 0;
+    for (const [s, e] of ex) { if (s < at) return false; keep.push(bytes.subarray(at, s)); at = e; }
+    keep.push(bytes.subarray(at));
+    return same(await digest(h.get('alg'), concat(keep)), h.get('hash'));
+  }
+  const last = (s) => String(s ?? '').split('/').pop();
+  async function readManifest(m, bytes, ranges, anchors) {
+    const claimBytes = content(child(m, /^c2pa\.claim(\.v2)?$/)), claim = cbor(claimBytes);
+    const out = { ...(await checkSignature(claimBytes, content(child(m, 'c2pa.signature')), anchors)), statements: true, picture: null, actions: [], inputs: 0 };
+    const store = child(m, 'c2pa.assertions');
+    const refs = [...(claim.get('assertions') ?? []), ...(claim.get('created_assertions') ?? []), ...(claim.get('gathered_assertions') ?? [])];
+    const gen = claim.get('claim_generator_info'), info = Array.isArray(gen) ? gen[0] : gen;
+    out.tool = info?.get?.('name') ?? claim.get('claim_generator') ?? null;
+    for (const ref of refs) {
+      const label = last(ref.get('url')), box = child(store, label);
+      if (!box) { if (String(ref.get('url')).includes('c2pa.assertions')) out.statements = false; continue; }
+      if (!same(await digest(ref.get('alg') ?? claim.get('alg'), box.body), ref.get('hash'))) { out.statements = false; continue; }
+      if (/^c2pa\.ingredient/.test(label)) out.inputs++;
+      const data = content(box); if (!data) continue;
+      if (/^c2pa\.hash\.data/.test(label) && bytes) out.picture = await checkPicture(bytes, ranges, cbor(data));
+      if (/^c2pa\.actions/.test(label)) for (const a of cbor(data).get('actions') ?? []) {
+        const agent = a.get('softwareAgent');
+        out.actions.push({ action: String(a.get('action') ?? ''), text: a.get('description') ?? a.get('parameters')?.get?.('description') ?? '',
+          source: last(a.get('digitalSourceType')), agent: typeof agent === 'string' ? agent : agent?.get?.('name') ?? '' });
+      }
+    }
+    return out;
+  }
+  const level = (actions) => actions.some((a) => a.source === 'trainedAlgorithmicMedia') ? 'full' : actions.some((a) => /TrainedAlgorithmicMedia$/i.test(a.source)) ? 'part' : 'none';
+
+  // Plain-text notes some tools leave. Not signed, so anyone can add or change them.
+  function unsignedNote(b, type, ranges) {
+    if (type === 'PNG') {
+      let i = 8;
+      while (i + 12 <= b.length) {
+        const len = u32(b, i), t = ascii(b, i + 4, 4);
+        if (['tEXt', 'zTXt', 'iTXt'].includes(t)) { const key = ascii(b, i + 8, Math.min(20, len)).split('\0')[0]; if (['parameters', 'prompt', 'workflow'].includes(key)) return 'It contains the settings an AI image tool saves with its pictures.'; }
+        i += 12 + len;
+      }
+    }
+    const keep = []; let at = 0; for (const [s, e] of ranges) { keep.push(b.subarray(at, s)); at = e; } keep.push(b.subarray(at));
+    for (const part of keep) if (new TextDecoder('latin1').decode(part).match(/digitalsourcetype\/\w*TrainedAlgorithmicMedia/i)) return 'A text note in the file says it was made with AI.';
+    if (SETTINGS.test(details(b, type))) return "The file's hidden details mention AI picture settings.";
+    return null;
+  }
+  // Settings that AI picture tools write into their files.
+  const SETTINGS = /\bAIGC\b|\bNegative prompt:|\bSteps: \d+, Sampler:|\bAI[- ]generated\b/i;
+  // Only the parts of a file meant for text, so picture data can't match by accident.
+  function details(b, type) {
+    const parts = [], text = new TextDecoder('latin1'), take = (s, e) => parts.push(text.decode(b.subarray(s, Math.min(e, s + 262144))));
+    if (type === 'JPG') for (let i = 2; i + 4 <= b.length && b[i] === 0xff && b[i + 1] !== 0xda;) { const n = b[i + 2] * 256 + b[i + 3]; if ([0xe1, 0xed, 0xfe].includes(b[i + 1])) take(i + 4, i + 2 + n); if (n < 2) break; i += 2 + n; }
+    if (type === 'PNG') for (let i = 8; i + 12 <= b.length;) { const n = u32(b, i); if (['tEXt', 'iTXt', 'eXIf'].includes(ascii(b, i + 4, 4))) take(i + 8, i + 8 + n); i += 12 + n; }
+    if (type === 'WebP') for (let i = 12; i + 8 <= b.length;) { const n = b[i + 4] + b[i + 5] * 256 + b[i + 6] * 65536 + b[i + 7] * 16777216; if (['EXIF', 'XMP '].includes(ascii(b, i, 4))) take(i + 8, i + 8 + n); i += 8 + n + (n & 1); }
+    return parts.join('\n');
+  }
+
+  async function read(bytes, anchorList) {
+    const type = fileType(bytes);
+    if (!type) return { verdict: 'unsupported' };
+    const found = { JPG: findJpeg, PNG: findPng, WebP: findWebp }[type](bytes);
+    const note = unsignedNote(bytes, type, found?.ranges ?? []);
+    if (!found) return { verdict: note ? 'note' : 'none', type, note };
+    if (!globalThis.crypto?.subtle) return { verdict: 'cannotcheck', type };
+    try {
+      const anchors = loadAnchors(anchorList);
+      const store = boxes(found.data).find((x) => x.label === 'c2pa'), all = store.children.filter((c) => c.type === 'jumb');
+      const now = await readManifest(all.at(-1), bytes, found.ranges, anchors);
+      const res = { type, note, ...now, ai: level(now.actions), earlier: 'none', history: [] };
+      for (const m of all.slice(0, -1)) try {
+        const old = await readManifest(m, null, [], anchors);
+        if (old.valid && old.statements && old.trusted) { res.history.push(...old.actions); const l = level(old.actions); if (l !== 'none') res.earlier = l === 'full' || res.earlier === 'full' ? 'full' : 'part'; }
+      } catch { /* an unreadable older entry doesn't affect the current one */ }
+      res.history.push(...now.actions);
+      res.mark = res.history.some((a) => a.action === 'c2pa.watermarked' || /watermark/i.test(a.text));
+      const broken = now.valid === false || !now.statements || now.picture === false;
+      const unchecked = now.valid === null || now.picture === null;
+      const ai = res.ai !== 'none' ? res.ai : res.earlier !== 'none' ? 'earlier' : 'none';
+      res.verdict = broken ? 'changed' : unchecked || !now.trusted ? 'unconfirmed' : { full: 'ai', part: 'part', earlier: 'earlier', none: 'noai' }[ai];
+      return res;
+    } catch (e) { return { verdict: 'damaged', type, error: String(e.message ?? e) }; }
+  }
+  return { read };
+})();
+
+// Finds the faint detail in a picture, and any small tile that repeats across it.
+const Pattern = (() => {
+  const R = 4, G = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * 1.5 ** 2)));
+  const total = G.reduce((a, b) => a + b), K = G.map((v) => v / total);
+  const clamp = (v, hi) => (v < 0 ? 0 : v > hi ? hi : v);
+  // Faint detail = brightness minus a softly blurred copy of itself.
+  function detail(rgba, w, h) {
+    const g = new Float32Array(w * h), tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+    for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (rgba[j] + rgba[j + 1] + rgba[j + 2]) / 3;
+    for (let y = 0; y < h; y++) for (let x = 0, o = y * w; x < w; x++) {
+      let s = 0; for (let k = -R; k <= R; k++) s += K[k + R] * g[o + (x >= R && x < w - R ? x + k : clamp(x + k, w - 1))];
+      tmp[o + x] = s;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let s = 0; for (let k = -R; k <= R; k++) s += K[k + R] * tmp[(y >= R && y < h - R ? y + k : clamp(y + k, h - 1)) * w + x];
+      out[y * w + x] = g[y * w + x] - s;
+    }
+    return out;
+  }
+  // Averages thousands of P x P tiles, so the picture cancels out and only what repeats is left.
+  // `strength` is about 1 when nothing repeats.
+  function tile(d, w, h, P = 16) {
+    const nx = Math.floor(w / P), ny = Math.floor(h / P), n = nx * ny, sd = new Float32Array(n), v = (i) => Math.max(-4, Math.min(4, d[i]));
+    if (n < 64) return null;
+    for (let t = 0; t < n; t++) {
+      const o = Math.floor(t / nx) * P * w + (t % nx) * P; let a = 0, b = 0;
+      for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) { const q = v(o + y * w + x); a += q; b += q * q; }
+      a /= P * P; sd[t] = Math.sqrt(Math.max(0, b / (P * P) - a * a));
+    }
+    const cut = Float32Array.from(sd).sort()[Math.floor((n - 1) / 2)], avg = new Float32Array(P * P);
+    let used = 0, sum = 0, sq = 0;
+    for (let t = 0; t < n; t++) {
+      if (sd[t] > cut) continue;
+      used++; const o = Math.floor(t / nx) * P * w + (t % nx) * P;
+      for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) { const q = v(o + y * w + x); avg[y * P + x] += q; sum += q; sq += q * q; }
+    }
+    const m = sum / (used * P * P), all = Math.sqrt(Math.max(0, sq / (used * P * P) - m * m));
+    let s2 = 0; for (let i = 0; i < avg.length; i++) { avg[i] = avg[i] / used - m; s2 += avg[i] ** 2; }
+    const spread = Math.sqrt(s2 / avg.length);
+    return { P, data: avg, spread, strength: all > 0 ? spread / (all / Math.sqrt(used)) : 0 };
+  }
+  // Measured from AI pictures made by the owner of this page (25 Dec 2026): the average of what repeats in two, then in three others.
+  // `least`: how strong the tile must be. Enlarged or re-saved photos can have a faint tile of a similar shape (0.055 at most in our tests).
+  const KNOWN = [
+    { least: 0.06, fixed: 0.35, any: 0.45, tile: 'Bu3T5Nrk9A8cGMXez9r0CPbJ9DMe6Og++OLsJxUBCgPo4RR1EdrpRujaGX8bA/YlNPGyJxHjDiAk0J0cCwMrAdHrCAQeAQEE8u3t3xMpOOQR3tEj17O8OCTbwhnJz9skB/jVLPnb82sO17E18uoaTAbUEfUm97caC+EWCDP1yQQjGAbu0v/+Fx0iABbq7RAFDO3oJfUh80Xj5+Y9EAAJK+/uC03l/vNV4OwXWPQFCDQW0snn0tT69Qa8iObv1RPk6AQjEQ0lHgb3BxwiLioS6xjw7iy/1vo1Au3tMdjfCh8NGAAu2/8+U9713TPpEmZS7eL56Q/0tQMC4g/2FPDn/A==' },
+    { least: 0.08, fixed: 0.8, any: 0.8, tile: 'tBe5WpMYq1qnJqtTlSe4I7Yr+WuhLOJWsUnecbhH9xmpFe5GkSjEXqQmwk+oOeQU7A3ja6IR6FK8J9NzxCzxNdDx0l6pHulnzPO3VJ8r/xix/PUygR/iQZTz0DSPH/cS6UH+WrAt92a9O+BvxD0SQNgB6kqmEddxwAnVQqoaxB/qOQJNnRjdbbUn63C6KeQusBfqK7AJ9T2aKfI7mxTuE9YY/06wJPxeqjMVcrg6+Um9C89Zsf3bQ6XrvleXAeod0yLqXcUwEWK+K+9sziHVPuoS2zCOB/hOrgXrSIod9zHhDsFEnx/0TpwP3FKjHPg44RX4Xq9J5njGBcRuwC7bZQ==' },
+  ].map((g) => ({ ...g, tile: Float32Array.from(atob(g.tile), (c) => (c.charCodeAt(0) << 24) >> 24) }));
+  // How close is the repeating tile to the known one? `any` allows for a cropped picture, where the tile starts elsewhere.
+  function compare(t) {
+    if (!t || t.P !== 16) return null;
+    const norm = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0)), n = norm(t.data);
+    if (!(n > 0)) return null;
+    let best = null;
+    for (const g of KNOWN) {
+      const m = norm(g.tile) * n;
+      for (let dy = 0; dy < 16; dy++) for (let dx = 0; dx < 16; dx++) {
+        let s = 0;
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s += t.data[((y + dy) & 15) * 16 + ((x + dx) & 15)] * g.tile[y * 16 + x];
+        const need = dx || dy ? g.any : g.fixed, score = s / m, hit = score > need && t.spread >= g.least;
+        if (!best || (hit === best.hit ? score / need > best.score / best.need : hit)) best = { score, need, hit, dy, dx, from: g.tile };
+      }
+    }
+    const { score, need, hit, dy, dx, from } = best;
+    return { score, need, hit, tile: Float32Array.from(from, (_, i) => from[(((i >> 4) - dy) & 15) * 16 + (((i & 15) - dx) & 15)]) };
+  }
+  const known = (t) => compare(t)?.hit ?? false;
+  // Where in the picture does the tile show? One number per 16 px tile, averaged over 8 x 8 tiles; about 0 +- 1 by chance.
+  function where(d, w, h, want) {
+    const nx = w >> 4, ny = h >> 4, c = new Float32Array(nx * ny), out = new Float32Array(nx * ny), t = new Float32Array(256);
+    const mean = want.reduce((a, b) => a + b) / 256, len = Math.sqrt(want.reduce((a, b) => a + (b - mean) ** 2, 0)), T = want.map((v) => (v - mean) / len);
+    for (let ty = 0; ty < ny; ty++) for (let tx = 0; tx < nx; tx++) {
+      let m = 0, e = 0, s = 0;
+      for (let k = 0; k < 256; k++) { t[k] = Math.max(-4, Math.min(4, d[(ty * 16 + (k >> 4)) * w + tx * 16 + (k & 15)])); m += t[k]; }
+      m /= 256;
+      for (let k = 0; k < 256; k++) { const v = t[k] - m; e += v * v; s += v * T[k]; }
+      c[ty * nx + tx] = s / Math.max(4, Math.sqrt(e));
+    }
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      let s = 0, n = 0;
+      for (let b = Math.max(0, y - 4); b < Math.min(ny, y + 4); b++) for (let a = Math.max(0, x - 4); a < Math.min(nx, x + 4); a++) { s += c[b * nx + a]; n++; }
+      out[y * nx + x] = (s / Math.sqrt(n)) * 16;
+    }
+    return { nx, ny, z: out };
+  }
+  return { detail, tile, compare, known, where };
+})();
+
+// The large pattern: blobs that repeat 14 times across a 1024 px picture. It shows in some plain AI pictures.
+const BigPattern = (() => {
+  const F0 = 14 / 1024, H = 9, MIN_SCORE = 12;
+  // Three box blurs are close to one soft (Gaussian) blur, and fast at any size.
+  function blur(a, w, h, r) {
+    let src = Float32Array.from(a), dst = new Float32Array(a.length);
+    for (let k = 0; k < 3; k++) { line(src, dst, w, h, 1, w, r); line(dst, src, h, w, w, 1, r); }
+    return src;
+  }
+  function line(src, dst, len, lines, step, jump, r) {
+    const n = 2 * r + 1, last = len - 1;
+    for (let l = 0; l < lines; l++) {
+      const o = l * jump; let s = 0;
+      for (let i = -r; i <= r; i++) s += src[o + Math.min(last, Math.max(0, i)) * step];
+      for (let i = 0; i < len; i++) { dst[o + i * step] = s / n; s += src[o + Math.min(last, i + r + 1) * step] - src[o + Math.max(0, i - r) * step]; }
+    }
+  }
+  // Shrinks by a whole number, keeping fractions of a brightness step: the pattern is weaker than one step.
+  function shrink(rgba, w, h, d) {
+    const W = Math.floor(w / d), Hh = Math.floor(h / d), out = [0, 1, 2].map(() => new Float32Array(W * Hh));
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) { let s = 0; for (let b = 0; b < d; b++) for (let a = 0; a < d; a++) s += rgba[((y * d + b) * w + x * d + a) * 4 + c]; out[c][y * W + x] = s / (d * d); }
+    return { W, H: Hh, rgb: out };
+  }
+  // Strength of each wave of the pattern (and of its neighbours, to know what is normal for this picture).
+  function waves(rgba, w, h, clip = 5) {
+    const big = Math.max(w, h); if (big < 900 || big > 3000) return null;
+    const { W, H: V, rgb: [r, g, b] } = shrink(rgba, w, h, big > 1500 ? 2 : 1), hann = (n) => Float64Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1)));
+    const wx = hann(W), wy = hann(V), nx = 2 * H + 2, ny = 4 * H + 3, sum = (a, f) => a.reduce((s, v) => s + f(v), 0);
+    const norm = Math.sqrt(sum(wx, (v) => v * v) * sum(wy, (v) => v * v)), gain = (sum(wx, (v) => v) * sum(wy, (v) => v)) / norm;
+    const wave = (n, win, f) => { const c = new Float64Array(n), s = new Float64Array(n); for (let i = 0; i < n; i++) { const p = 2 * Math.PI * f * F0 * i; c[i] = win[i] * Math.cos(p); s[i] = -win[i] * Math.sin(p); } return [c, s]; };
+    const X = Array.from({ length: nx }, (_, i) => wave(W, wx, i / 2)), Y = Array.from({ length: ny }, (_, i) => wave(V, wy, i / 2 - H - 0.5));
+    const channel = (fn) => {
+      const a = new Float32Array(W * V); for (let i = 0; i < a.length; i++) a[i] = fn(i);
+      const soft = blur(a, W, V, 20); for (let i = 0; i < a.length; i++) a[i] = Math.max(-clip, Math.min(clip, a[i] - soft[i]));
+      const re = new Float64Array(nx * ny), im = new Float64Array(nx * ny);
+      for (let y = 0; y < V; y++) for (let i = 0; i < nx; i++) {
+        const [c, s] = X[i]; let p = 0, q = 0; for (let x = 0, o = y * W; x < W; x++) { p += a[o + x] * c[x]; q += a[o + x] * s[x]; }
+        for (let j = 0; j < ny; j++) { const u = Y[j][0][y], v = Y[j][1][y]; re[j * nx + i] += p * u - q * v; im[j * nx + i] += p * v + q * u; }
+      }
+      const out = [];
+      for (let j = -H; j <= H; j++) for (let i = 0; i <= H; i++) {
+        const at = (jj, ii) => { if (ii < 0) { ii = -ii; jj = -jj; } const J = Math.round((jj + H + 0.5) * 2), I = Math.round(ii * 2); return J < 0 || J >= ny || I >= nx ? null : J * nx + I; };
+        const k = at(j, i); let n = 0, m = 0;
+        for (const b1 of [-1.5, -0.5, 0.5, 1.5]) for (const a1 of [-1.5, -0.5, 0.5, 1.5]) { const q = at(j + b1, i + a1); if (q !== null) { n += re[q] ** 2 + im[q] ** 2; m++; } }
+        out.push([re[k] / norm / gain, im[k] / norm / gain, n / m / norm ** 2 / gain ** 2 + 1e-3 / gain ** 2]);
+      }
+      return out;
+    };
+    return [channel((i) => (r[i] + g[i] + b[i]) / 3), channel((i) => g[i] - (r[i] + b[i]) / 2)];
+  }
+  const used = (i) => { const x = i % (H + 1), y = Math.floor(i / (H + 1)) - H; return x > 0 || y > 0; };
+  // Measured on a plain grey picture made with AI by the owner of this page (25 Dec 2026). [brightness, green minus pink], real and imaginary.
+  const REF = [[[-0.0092,0.0215],[0.0001,0.0053],[0,0],[0.0032,0.001],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0242,0.0016],[0.0298,-0.0092],[0,0],[0.0016,0.0021],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0021,-0.0009],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0005,0.0055],[-0.0015,0.0037],[0,0],[0,0],[0,0],[0,0],[0.0001,-0.0019],[0.0011,-0.0022],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.002,-0.0005],[0,0],[0,0],[0.0032,-0.0053],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0317,0.0422],[0,0],[0.0042,-0.0067],[-0.0012,-0.0051],[0,0],[-0.0013,-0.0029],[0.0042,0.0022],[0,0],[-0.0005,0.0078],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0317,-0.0422],[0.0067,-0.0797],[0.0059,0.0076],[0,0],[0,0],[-0.0001,-0.0035],[0,0],[0,0],[0.0088,0.0072],[0.0079,-0.0049],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[-0.0016,0.0015],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[-0.0016,0.0019],[0,0],[0,0],[0,0],[0.0005,-0.0055],[-0.0039,-0.003],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0024,0.0012],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0242,-0.0016],[0.0057,-0.0033],[0,0],[0,-0.0029],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0006,-0.0021],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[-0.0092,-0.0215],[-0.0414,-0.0145],[-0.0002,0.0036],[0,0],[0.0022,0.0001],[0,0],[0,0],[0,0],[0,0],[0,0]],[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0022,0.0007],[0,0],[-0.002,-0.0045],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[-0.0009,0.0034],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[-0.0026,0.0006],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[-0.0021,0.0037],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0007,0.0021],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[-0.0028,0.0033],[0.0007,0.0044],[0.0005,0.0026],[0.0025,0.0011],[0,0],[0.002,0.0001],[0,0],[0,0],[0,0],[0,0],[0.002,0.0058],[0.0011,0.003],[0.0019,0.0011],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0267,0.0208],[0.0106,0.0004],[0.0057,-0.0022],[0.0021,-0.0038],[0,0],[0.0023,-0.0019],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0117,-0.0112],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.0267,-0.0208],[0.0073,-0.0436],[-0.0044,-0.0061],[0.0012,-0.003],[0,0],[0.0005,-0.0022],[0,0],[-0.0005,-0.003],[0,0],[0,0],[0.002,-0.0058],[-0.0054,-0.0099],[-0.0045,-0.0019],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[-0.0028,-0.0033],[-0.0029,-0.0025],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[-0.0021,-0.0037],[-0.001,-0.0027],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[-0.0026,-0.0006],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[-0.002,0.0045],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[-0.0016,-0.0001],[0,0],[0,0],[0,0],[0,0],[-0.0025,0.0008]]];
+  function compare(rgba, w, h) {
+    const k = waves(rgba, w, h); if (!k) return null;
+    let num = 0, den = 0, dot = 0, kk = 0, tt = 0;
+    k.forEach((ch, c) => ch.forEach(([a, b, n], i) => { if (!used(i)) return; const [p, q] = REF[c][i], hit = a * p + b * q, t = p * p + q * q; num += hit / n; den += t / n; dot += hit; kk += a * a + b * b; tt += t; }));
+    const score = num / Math.sqrt(den / 2 + 1e-12), alike = kk > 0 ? dot / Math.sqrt(kk * tt) : 0;
+    return { score, alike, hit: score > MIN_SCORE && alike > 0.3, mine: tile(k), ref: tile(REF) };
+  }
+  // Rebuilds one repeat of the pattern as a 73 px colour tile, from its waves.
+  function tile(k, P = 73) { // only the large shapes: the finest waves look like stripes
+    const make = (ch) => { const o = new Float32Array(P * P); ch.forEach(([a, b], i) => { if (!used(i)) return; const fx = i % (H + 1), fy = Math.floor(i / (H + 1)) - H, soft = Math.exp(-((fx * fx + fy * fy) / 12)); for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) { const p = (2 * Math.PI * (fx * x + fy * y)) / P; o[y * P + x] += 2 * soft * (a * Math.cos(p) - b * Math.sin(p)); } }); return o; };
+    const [y, c] = k.map(make); return { P, rgb: [y.map((v, i) => v - c[i] / 3), y.map((v, i) => v + (c[i] * 2) / 3), y.map((v, i) => v - c[i] / 3)] };
+  }
+  return { waves, compare, tile };
+})();
+</script>
+<script id="anchors">
+// Trusted signers, from the official C2PA trust list (github.com/c2pa-org/conformance-public, CC BY 4.0), copied 25 Dec 2026.
+// To add newly approved companies, copy the list again.
+const TRUST_LIST = [
+["MFExCzAJBgNVBAYTAlVTMRMwEQYDVQQKDApHb29nbGUgTExDMS0wKwYDVQQDDCRHb29nbGUgQzJQQSBNZWRpYSBTZXJ2aWNlcyAxUCBJQ0EgRzM=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEuCPlUxSiltqnB2lx2ES7FK+TVZWmAxRzzDjTzKZ8umoqyvCqSLOkZBrOieaLqrp+rnzt0EADWWH3X62NqzEXRewW6rb/lS7VXkVCM02gC0ZgJW7+PCsZgLoUBUQ+nkN5"],
+["ME4xCzAJBgNVBAYTAlVTMRMwEQYDVQQKDApHb29nbGUgTExDMSowKAYDVQQDDCFHb29nbGUgQzJQQSBNb2JpbGUgQSAxUCBJQ0EgRzMgTDE=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEiso7FbPFqaTmLWL6vJq0Q0FTLVILWVg1nyG1kR2JkEc5E9WWk62YSJreXbX6axJqDGecSk5kvqcb9EVJ+wymonRaqy7Gk9c6fi9Hr1mK2mfJZRlXCIXeMXeneVG8NMJ8"],
+["MEsxCzAJBgNVBAYTAlVTMRMwEQYDVQQKDApHb29nbGUgTExDMScwJQYDVQQDDB5Hb29nbGUgQzJQQSBNb2JpbGUgQSAxUCBJQ0EgRzM=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEx5s4bjuNRDlYKtdj4Dd14esDWyBAk+fNPHFGlDcWX2lTdxgeeKYFcaw7ZdhD5fWAqUZ++M5wdXXUoGHDFAwfPmTaRKzZupUu7uMFZtolBzAuT2I51meHEfMHU95kRkTI"],
+["ME4xCzAJBgNVBAYTAlVTMRMwEQYDVQQKDApHb29nbGUgTExDMSowKAYDVQQDDCFHb29nbGUgQzJQQSBNb2JpbGUgQiAxUCBJQ0EgRzMgTDE=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEKGv3Fd3J1vOPfrR744lpYlGc05lZ57UyVDKGHTPj71PuwW19oHO932WXXf+K4jBkotgXeBChrhrTiUGxBdrmYRB1m6MyAJ/wT3xw06YRcGxoiW0bIhbMN4YNIAMW76No"],
+["MEsxCzAJBgNVBAYTAlVTMRMwEQYDVQQKDApHb29nbGUgTExDMScwJQYDVQQDDB5Hb29nbGUgQzJQQSBNb2JpbGUgQiAxUCBJQ0EgRzM=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEbns1saor1bu/tYfe1ozY2yZwBgkcmIcmr552foAPn5v4zmS61OEsC5VwKHBgi9uTuXZ8SSV1KSPyysqrgm542XLPWsMlkuWRfneQBANeLAk6aEBqDASoDJ7Aoube5tua"],
+["MEMxCzAJBgNVBAYTAlVTMRMwEQYDVQQKDApHb29nbGUgTExDMR8wHQYDVQQDDBZHb29nbGUgQzJQQSBSb290IENBIEcz", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEhv9f/juKcPpe3Fm7eAISMuSyS+tBxn0aYHC83J+qAsFWREGN9p6PN/OBoouPzpOFRxvrlWoWmAI3p1lXyPg4E3eg7SNChgopUIpihGu6qlhP8rLXf3p8bhI5FTQ2MaF2"],
+["ME8xJjAkBgNVBAMMHVNTTC5jb20gQzJQQSBSU0EgUm9vdCBDQSAyMDI1MRgwFgYDVQQKDA9TU0wgQ29ycG9yYXRpb24xCzAJBgNVBAYTAlVT", "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA07LXx05AgfZnF6CPMzpPwA+vGxfqi2Pw3/gvhAe4UdzmasSutCRK9sK66DZYta4AbYPS0/2IToqo1n33f9/XrmQ62uM3XAyKXfg8UWUaj2WsyA3dIxY5l80B0S0EX0V1HpP6ygw1IDfJ/KKkknn/0o14zmNkRzLpqQDOMoL4s+kli8NtkEOG8M8NrH5QJCNRL7lN0DG8TvRa10Zfwyxnd4yw9DT2HWJInjC+Hww9QZua/u6bTy0pFHV0vVCgKQuPtbX8b60998t4b56trGesWapUefIEu6GH1CkQu7nhsk1Rf59+uPv1NQLOm7wbyghHtQQ00baR/687r7/qXxRLV1CFNH3nAgFfHkD8N07GWS5C1OOmkUPrc2f9tdKWOJ6USDJCOX1DkTeeo9RgwSJfLueDtAOp19dlBo2UW79A2MGN6VI119DoW04VUjxmPHLIWtt08ZRTHzvN2I2DA3ic5Wt4pgSLXDZ6ztlFX4Y6nXwVFdWae9zwLpm9ttsF4fepLyPAUTuT9m0j/oeQt3KmyxIukYD8I1PiSQ6YDLIiWFZcYC8LMyiYmQEX6spsE+IF37lx2nZ1OF+DAOSCYYamZx6HYShgN4zN1QYTMJdxbz5JgRTIIioVdJTqeF/5GsSGP6f9Eym8ND9jLQzm8MBEMfvlAgw0q1ieN2Q9INSN3qMCAwEAAQ=="],
+["ME8xJjAkBgNVBAMMHVNTTC5jb20gQzJQQSBFQ0MgUm9vdCBDQSAyMDI1MRgwFgYDVQQKDA9TU0wgQ29ycG9yYXRpb24xCzAJBgNVBAYTAlVT", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEo3WOe9pIesN2XWe6KQdiUO+cU1mr+Bs8opia0I+IA5m8oYhBJmJWPxLea7PH6tlW6f5wqkIOaeJkJ7X1pz3IHPjO8qkXimKjiUwt/B7IoEj6rhoqkAV4AMO2BMxbS1MU"],
+["MIGoMQswCQYDVQQGEwJVUzERMA8GA1UECAwITmV3IFlvcmsxETAPBgNVBAcMCE5ldyBZb3JrMRMwEQYDVQQKDApUcnVmbyBJbmMuMRQwEgYDVQQLDAtDQSBEaXZpc2lvbjEaMBgGCSqGSIb3DQEJARYLY2FAdHJ1Zm8uYWkxLDAqBgNVBAMMI1RydWZvIEMyUEEgUm9vdCBDQSAoMjAyNSwgRUNDIFAzODQp", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAECnSqeEjAy03ot4Z0FW0cs+fzl5x62v+WpxcWTzKkr26QnNTwsu/nkqH8xhOASe4goQ4+EPEsNF1qFzSYCNGeqXiQuTf3lpvD1ZmOsE96TeqO/SohNHxU9gUAG5nkVErH"],
+["MHYxOTA3BgNVBAMMMHZpdm8gQ29udGVudCBQcm92ZW5hbmNlIGFuZCBBdXRoZW50aWNpdHkgUm9vdCBDQTEsMCoGA1UECgwjdml2byBNb2JpbGUgQ29tbXVuaWNhdGlvbiBDby4sIEx0ZC4xCzAJBgNVBAYTAkNO", "MIGbMBAGByqGSM49AgEGBSuBBAAjA4GGAAQA1CKA25DpGdgVIrYFaRqSxHd9EUXK1fifNfcTiEtX83/ub9e200fE0Nqx7RwBfBH2k7benp9v/01uJ8gu/bDM+fYBIyvfTpjZ+u/9SMnknpaAd63Y4XLBFo+MWMlZG6TgkLLSqhLHLLHbfSDwZh1pxnMipLNVNbv9fPiaOdYNM4H8Nv4="],
+["MGkxCzAJBgNVBAYTAkNOMRAwDgYDVQQIEwdCZWlqaW5nMRAwDgYDVQQHEwdCZWlqaW5nMRQwEgYDVQQKEwtYaWFvbWkgSW5jLjEgMB4GA1UEAxMXWGlhb21pIFJvb3QgQ0EoRUMtUDM4NCk=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEDOfbCvQLZmlcAW7uOnEiCJ3KpVxu+qYxrwBDbSIRsDc2xg9o94+8pX+mveme5SsSsKM/0ouu5+ECwhkxRof/1BDQ21cK+n4HBY0G7P3RltI6moeDv4bdVvC4ni+yJpFv"],
+["MFIxCzAJBgNVBAYTAlVTMRcwFQYDVQQKEw5EaWdpQ2VydCwgSW5jLjEqMCgGA1UEAxMhRGlnaUNlcnQgUlNBNDA5NiBSb290IGZvciBDMlBBIEcx", "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA01+ODMNdv4p943lfNBXKLrWYcbb4WUBwHYhbYmHfWPqrmr5x0arXHsUWUNJ9V7Rl3orrBO9jOhuHcHU7B16F1TV48KzvWv3wP+Orvv0+WVOhckUHWocEDSFy+T1X6q48F9k2thm8ts+LW4X88bYCUqLCRibAhquZhogVyKgZG7mtGDr7l9VonwLg0Lp/OG8PqsAglsUrckLlHGTJusZduMnuUWZ8/MZHLc/6evJIDWvSISZR62dwgHtcxLtz6zUuzqv7szdOrSYuq5KVwlehpYTdEZRD5lG96YPJGKkPbnGu7uFE8pfxfUKhtsTA4ALTQ63zW1qcjn56GBjUL0Mg+TO7JbM/Y/bFHCsLKWs/M5rrt9VFz6przBPlGpQ7xXpJ0GT/n7fVL/HiAqLwkMb8tSMIN7I3NoTtJW2GJ/yahgEYPuYz/0pZGOHUsqXWAbQWgH1cU3fokJuJNaABCD+7o8kPtVNBfYMoED8EKzDnMmCDYJHLKd+q29c57sZSBeiyHHztW5FUsbx6ndAlT/L8K2FyiTq+HREtbOJNdpMb/nLL2VorkqmNLoRVEjEhOYnec1lux+mQl9ydwLYtjI8kY8snow200HU0t8JReH+Gy2lonTFkmdyQsmQAV6Y+OkbXW4WYFeyOwWU1wiOhSAblGomc1vUR4Vc0fqq3wTseNJsCAwEAAQ=="],
+["MFMxCzAJBgNVBAYTAlVTMRcwFQYDVQQKEw5EaWdpQ2VydCwgSW5jLjErMCkGA1UEAxMiRGlnaUNlcnQgRUNDIFAzODQgUm9vdCBmb3IgQzJQQSBHMQ==", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE0eLLhT39Kk9KdDeiBT6reacz9/3OYu6oXyStLQs1QLRPzU27ntYIZJvrXj0JWmRFELoFiV8ZwFZVhdqvhpfXSheCBKIU+L3ei+QB9Q33CKQqpW7pqYju1FA8pcn3lSwV"],
+["MGIxCzAJBgNVBAYTAlVTMRcwFQYDVQQKEw5EaWdpQ2VydCwgSW5jLjE6MDgGA1UEAxMxRGlnaUNlcnQgUlNBNDA5NiBMMSBDbGFpbSBTaWduaW5nIElDQSBmb3IgQzJQQSBHMQ==", "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAqI6Vzrjhy5o6gISUb7IYcGYC19dHDd9IF9FMJ//3JoxCLIQYLE/wcpN/G12oPzOZep48sIvMYzZxwYnHfDlHOkV06GinAYgqxOb4LXAeZlzkvCznCy3usVCy0Xycg31ME/kfp6Vlyg1pSGoInRvGZ5enonSKJEqK4sXaPQat+/hwEvz5eUtETeA5/XKoSwRmS18r2p4JS66CW3FfAvVY/wgqC2Qx4ujRBlBICDhH6DJfoLWPrieUC1VF7CpKu6D5GSq7P3h2gSxxqrfD7Kmnykn2i+mf1l3Ho8CuHi4r3RgH9OEH3ZWiLbErxP0PzGfOk43AF8o+JRLnTbXrSZm4XT1eCbrME1E8UqYB2E3vdBXiLkefau/nXTgBHhAa/PkSCH9tnlESUi60P8K9Ws5LV/KSbpkhW7GodTHSnFaQCyNHIIT5+6FzOFZB9XLYRSy33yQ2NRkL84UXhPF9xa3vG7sIo1lvesTuetswBs8so9mMCVPsaWYSFpp3D9jdqnSw+c7cG2wE/eQ5J53eU/fMR+iQEtJixC3ANbN1ZqcYTecHYe8GZy+Jh2I/jyBc//m7JudWUpQddvSAG11jM1MHHfKehSta1s3C8y5Mq/qaae4vGEaIRYQr4FhK2V86I+9R2nKv5Myxq6M+lar0hRfqqaw5yXWB+6Mr+UneS69JSbcCAwEAAQ=="],
+["MGMxCzAJBgNVBAYTAlVTMRcwFQYDVQQKEw5EaWdpQ2VydCwgSW5jLjE7MDkGA1UEAxMyRGlnaUNlcnQgRUNDIFAzODQgTDEgQ2xhaW0gU2lnbmluZyBJQ0EgZm9yIEMyUEEgRzE=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEJ2hiwBWq/Dldnu/FxGwfHDAmRxezmmKQtIWSd/HYfiJW2T9wNJmSPywB5Kl7WBJXyaxyUwhn8tpDqBypcT0hlN8Mi8Cql9yj9t2MJXN3KshCyBiQWjcKnZoOFhW83E1o"],
+["MIGGMTswOQYDVQQDEzJBZG9iZSBQcm9kdWN0IElzc3VpbmcgQ0EgdmF1bHQtYS1vcjIuYWRvYmUubmV0IGNhaTESMBAGA1UEChMJQWRvYmUgSW5jMQswCQYDVQQGEwJVUzERMA8GA1UEBxMIU2FuIEpvc2UxEzARBgNVBAgTCkNhbGlmb3JuaWE=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEgKyQf2UZGm7sqEqBsv+iUtduC6jDnikU67meBiMWd0YNlCl3lgyDVbIF1XsCWpYPfE9B4Hl8lzPCGtMtHS0FIcU/vpFWmrHICQbnrz7PM+Wfp/oKzdN8erbVDkXSeDva"],
+["MEIxCzAJBgNVBAYTAk5MMRIwEAYDVQQKDAlJcmRldG8gQlYxHzAdBgNVBAMMFklyZGV0byBDMlBBIFJvb3QgQ0EgRzE=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEQ62CRa3i3ivcW+fa8OyFjUpxnrf9VNpk3sra6IBwJ7O2If5lIV/iEDlxIIAFEn5WRZlgu+eE0uwJVu0SKPqYM3mF/hUhR1Q2BSicZnq2QvUOOzcJQiSMP6cf8ddsJKOm"],
+["MIGXMQswCQYDVQQGEwJVUzERMA8GA1UECAwITmV3IFlvcmsxETAPBgNVBAcMCE5ldyBZb3JrMRgwFgYDVQQKDA9UYXV0aCBMYWJzIEluYy4xFDASBgNVBAsMC0NBIERpdmlzaW9uMRYwFAYDVQQDDA1UYXV0aCBSb290IENBMRowGAYJKoZIhvcNAQkBFgtjYUB0YXV0aC5pbw==", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAETgpV7Q9tsMzXFPduTyVt71IRRfU0yeZGVuXmVO6zyUXxqGCg07jafnMyv24pRwJ9Bk+ROhslNWFS0NhXjIINDuk4h5JiKcEEGBJIlGl7jOB/MPLF/HU7CfURT2ayXKXm"],
+["MF8xCzAJBgNVBAYTAkNOMSYwJAYDVQQKDB1IdWF3ZWkgVGVjaG5vbG9naWVzIENvLiwgTHRkLjEoMCYGA1UEAwwfSFVBV0VJIEMyUEEgRUNDMzg0IFJvb3QgQ0EgRTM0Ng==", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEOrBoSivfM2LRlG3B4r52hE0vDjQR2iWv9sKTZXzkscQIasoH+uYBDDie9VcosH4Mfq/UxN8ojhW7BZW38LT38SmYpJPZirtzKTyCD4ha4dU8tLcHoJsOn3p+kBw09Bvo"],
+["MFMxCzAJBgNVBAYTAkNOMRkwFwYDVQQKExBIdWFueXUgVHJ1c3QgTHRkMSkwJwYDVQQDEyBIdWFueXUgVHJ1c3QgQzJQQSBFQy0zODQgUm9vdCBDQQ==", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEQ5wJRC6yBEyvNaAehP2X25Bkh/WD4RnRaV08wwhw9yLCj0HTz7/5hd9fV43a2TBAsaR/a25lhrlq4auivMyBjtux9jFBOufFzbumjucXGVf2HQDJBv2Fj2KPQpgk+P0r"],
+["MGUxCzAJBgNVBAYTAkNOMSYwJAYDVQQKDB1Tbm93YmFsbCBUZWNobm9sb2d5IENvLiwgTHRkLjEuMCwGA1UEAwwlU25vd2JhbGwgRUNDIFAzODQgUm9vdCBDQSBmb3IgQzJQQSBHMQ==", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAELJUrcxeVmmYrb8Kl/YVAYYFiyuiqiIa6z/1nFoCpB2JV/Qkwjdns7rOvLheWBi1s880NcwqD/KD9t9/SOgWTfD+WOAhtPioAql2YYUl0toOUzoXaAOB3+HIQRiKsL2RI"],
+["MG8xCzAJBgNVBAYTAkNOMSYwJAYDVQQKDB1Tbm93YmFsbCBUZWNobm9sb2d5IENvLiwgTHRkLjE4MDYGA1UEAwwvU25vd2JhbGwgRUNDIFAzODQgQ2xhaW0gU2lnbmluZyBJQ0EgZm9yIEMyUEEgRzE=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEm+oyk58U8m7ABXezZgYxt7uZGPjyuxRmwmsxI5ZTdKeywW08RZMWHxDIzzzNoW6msoLyebne+cQyQYb5i2Zl0F/OyZrJmqz1GroRByENIXa9U28T3DECqEokhrCFhJN7"],
+["MIGOMQswCQYDVQQGEwJVUzETMBEGA1UECAwKQ2FsaWZvcm5pYTEWMBQGA1UEBwwNU2FuIEZyYW5jaXNjbzEXMBUGA1UECgwORW5jeXBoZXIgQ29ycC4xFDASBgNVBAsMC0NBIERpdmlzaW9uMSMwIQYDVQQDDBpFbmN5cGhlciBDMlBBIFJvb3QgQ0EgMjAyNg==", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE27XmRBc4mE0dYfUhLiuPiAnY3tRDMke9evylB+VgyMspT1svR9h3KXxr8tml+1oM82US+pw2jJenfUxoUJGVDY/lvwl+4Q+7vawXFd26yPv/CQSnhI+w05+yiSiwshIO"],
+["MIGRMQswCQYDVQQGEwJVUzETMBEGA1UECAwKQ2FsaWZvcm5pYTEWMBQGA1UEBwwNU2FuIEZyYW5jaXNjbzEXMBUGA1UECgwORW5jeXBoZXIgQ29ycC4xFDASBgNVBAsMC0NBIERpdmlzaW9uMSYwJAYDVQQDDB1FbmN5cGhlciBDMlBBIElzc3VpbmcgQ0EgMjAyNg==", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEINEuEOHZL9o8vKynpXV9O+04syCIj+WeydlgTMJBMhiZ8MhEyig+4R0kmGpX/RZjgSSQh/aQ4NYpv9SHx1r1t3agJEpfYv/jZB4AfeGC47OiEREewKHBWD1cVg6qrFtV"],
+["MFkxCzAJBgNVBAYTAkNOMSUwIwYDVQQKDBxUcnVzdEFzaWEgVGVjaG5vbG9naWVzLCBJbmMuMSMwIQYDVQQDDBpUcnVzdEFzaWEgQzJQQSBSU0EgUm9vdCBDQQ==", "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAr4Capal2fkmG7ZfXSyuEkORrfSqz2zplhHjGJ4fFHQd/is5Kxuj0mdf7OigyIhDzR9Up6O1Dp01s2edAnt0KuDyhSQW/YidHG7cOKhjoxw4YF4aM75z0IV8urohDgyoLCkWmcMU+8Xq92TgG1/99LUA8MgGr6BLW/hfqNn2mMR8I6I1JysztAGs+vIe1OczB4HTFL5KnNAeTSKaE4sQo+zptl9F0TlgBcexC61cTJsi+Dwljo3GkV6D+UJQx4iHOQpPfxw+lWK9oyRv/ARWapPZfpoDZcY2iG6dA/wdw+1r8XBjhUaokSUZ4tywLHVQDBj7P5rFFQbGJ0yBFm9aPKr5CqTzhNDrbHhIViEF+BA0wNyoptcVanEt/vYq3w3+yXWtrzl9ZmpmWvmPPcQmXBu3HuLtH6RPzTrOOncpqBv81NLlL3Sjrc73XTbgzlspkTmuklRurhE0nVRUbEH0fw6fDEHoFSweiEwH51x3Nz5+uwdZ3LC9+fQ3MJWZKmBnoLM///E6EQJUkgP/Qvb85V32xiINhx7U6B3MGugYw5EaX3Zup5HoHwr6Glk+JP/bw0DV74PFnntb6VAyoQe8tUkmkpJvu8K/H1eKLxRkq28oKa9AbhpvkoVN1YfvFFwCAj57bHDwIDV4nQfQPGYIm+ayY4lYtLMYsz2LngHIT0A8CAwEAAQ=="],
+["MFkxCzAJBgNVBAYTAkNOMSUwIwYDVQQKDBxUcnVzdEFzaWEgVGVjaG5vbG9naWVzLCBJbmMuMSMwIQYDVQQDDBpUcnVzdEFzaWEgQzJQQSBFQ0MgUm9vdCBDQQ==", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAECxEWNHe7oPTIgqpl5w4w7Npnnfc306k1jnBtzg+UOhUhIDVHI0+UMu8cyp9TH6mmOGHt7H/g6O3Ag0egIhVukqi0KG3ye9IzA7EkGJawgozC72/jXTT4RA+N7PH4Hocc"],
+["MEwxCzAJBgNVBAYTAlVTMR0wGwYDVQQKDBRXaG9sZSBFYXJ0aCBMYWJzIExMQzEeMBwGA1UEAwwVUmVhbFJlZWwgQzJQQSBSb290IENB", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEJVWLUwyoBcqwmv3cUuX4/fpVanvQdjJKG4CazLx5XO/eu7qgxCurzpLTuRAC3Lr+tY4LA5shXTSFYqNRRlQnxkYugqEfqDJcUhks1evDAlYZdBB3X134zjk9DHQElntE"],
+["MIGQMSgwJgYDVQQDDB9DYXN0bGFicyBDMlBBIEVDQyBQLTM4NCBSb290IENBMQswCQYDVQQGEwJERTEPMA0GA1UEBwwGQmVybGluMREwDwYDVQQKDAhDYXN0bGFiczEiMCAGA1UECwwZQzJQQSBUcnVzdCBJbmZyYXN0cnVjdHVyZTEPMA0GA1UECAwGQmVybGlu", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE9eF30v6mNBWdRcfojv6gVKt3omk7gD4JgOb8C4NmAm/CK4mWsz10LcIATtQArwhxASjzmrO5qTRN8t09olYPbr6re0n9Ls1biw4qEfT0pE3uIWpduw57wU7FpCqX9Ssy"],
+["MEoxCzAJBgNVBAYTAkhVMRUwEwYDVQQKDAxORVRMT0NLIEtmdC4xJDAiBgNVBAMMG05FVExPQ0sgRUNDIEMyUEEgUm9vdCBDQSBHMg==", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEHTmQ+x+UmVGeF6yhIW+YX2ualZU7c4ayVbKUM5NdkB5Clho0rBaM20GiJfzpL77AYdpwi+32I6FHcAJvBej66teQBGFwgfWzDoB3sB5/R2EWVHfTYVl045r0HSrYhz3b"],
+["MFUxCzAJBgNVBAYTAkhVMRUwEwYDVQQKDAxORVRMT0NLIEtmdC4xLzAtBgNVBAMMJk5FVExPQ0sgRUNDIEMyUEEgQ2xhaW0gU2lnbmluZyBHMiBDQSAx", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEJ+4SLsHOqwNHNdDDLHkyQBSbAComkyv494HYaw0eHAanpTJbVOpgI1TNU0KQ1M/Rne6e8rUC9ZJcjgNe9TqZAvXYi40mmJrkgM+lefmMnONVcAbefTP8Qq2ntsslDlNI"],
+["MFcxCzAJBgNVBAYTAktSMSYwJAYDVQQKDB1TYW1zdW5nIEVsZWN0cm9uaWNzIENvLiwgTHRkLjEgMB4GA1UEAwwXU2Ftc3VuZyBDMlBBIFJvb3QgQ0EgRzE=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAECqAFrbYW72ns2VRqv/4uTAAzeRWwaDJps7ePI9s2zYi1SmfN865YpgpoFvYy1GwtSkzLc+1xBBirHQAxPdoMli3HjSTBM1b/GWFdZUHxZQWUyXcGfvf3JyDg6PEurm3k"],
+["MFAxCzAJBgNVBAYTAkdCMRswGQYDVQQKDBJBcmV0aWljbyBHcm91cCBQTEMxJDAiBgNVBAMMG0FyZXRpaWNvIEMyUEEgSXNzdWluZyBDQSBHMQ==", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEnmBVo/e923vIs2X3gbPMEQwDcpa8MZRhSXTcw6x/tX8cbaEYfhkc4+n2P+g70ldLK74K9O41D/x+kV7zXULa3V0SD2ZV53FDu3bs1RWJZpZ148/cUeQqS1hnSZyCNfE4"],
+["MFQxCzAJBgNVBAYTAlVTMRMwEQYDVQQIEwpXYXNoaW5ndG9uMRUwEwYDVQQKEwxWZXJpbWFnbyBMTEMxGTAXBgNVBAMTEFZlcmltYWdvIFJvb3QgQ0E=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE2LLaL/n8AOrruWLEbn6RxNckhVAvF/uQNR3IO81edSvDv4GEUGtYPXQbJivQbS+S/qmEDwaZiIfzL2E1TBxRXgcQkPvC7AYRZelN/tmOAWrG5JLI3rlIV6oxMkpqkzEd"],
+["MGUxCzAJBgNVBAYTAlVTMRMwEQYDVQQIEwpXYXNoaW5ndG9uMRUwEwYDVQQKEwxWZXJpbWFnbyBMTEMxKjAoBgNVBAMTIVZlcmltYWdvIENsYWltIFNpZ25pbmcgSXNzdWluZyBDQQ==", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEL2F0hBK1tn3xqe6GgVvEX4ITK3KndSOXIRFgWfxVAmePtfqr5vP2d8yHzpfd9mesrk6eb/Hso1g+c6RJ5QQUhOH+xQeTAlxpWKiP+QanuYn/LFu8NCFrUqki8QBLy++n"],
+["MEsxCzAJBgNVBAYTAkJFMRkwFwYDVQQKExBHbG9iYWxTaWduIG52LXNhMSEwHwYDVQQDExhHbG9iYWxTaWduIEMyUEEgUm9vdCBSNDY=", "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAxVf4L57vwXFtH8DXTUUzuFCBL/2JD8UodeV9byMGzH6d/f8XAkU8Lx1F6rCXL/XXuC5XWpO7NpnyEg2l01EIyDZklAOdSqfiGsZnJ3XtMySCg5ZfHpHmD1/UQeEfCQhe2k2DYpcLARJM+XwOkSDjlZ0hzgCsgorlxNlitsDK9bUa4Hq0/FKZXm/kCEb+agDCB5kooanaaDzjkUVF9vPoF4KuUwIkKASmxHyGvJ3pQXY4BQTetRNUHWkwRPwYG+KOZHrqbOs53t52fWE7M+DDANZ/C7UziHM6kjHOWwiUXihTUZSE4c63ABywToef8tOvx5ySiEsxD9sRcx/fiwnvOJqbagjJ/4Qcz6qolWygcwsbh3N5NFnFJ3JfhR5GtunG7iObigRkskkGOglpnhCFkzP0cn0B85dUGDHfWAwX6RIZfovrotfQsW4lhE6ts1ApXmt3WDOCqZ6xG0oKHmZmDRzM5Gn5bzeR+JGq5SRW1mdeFc/vkou3QkzIgRsGO438OwVM9hwUDSu4V5ks0y0/i5E0LawG/h4v+uu5hwotXwjDz6Q06kbpAwAeaYlat99EU6uBl/ThBdvgOmtuAhRjAlH/PDKVs/ps1FK6z6VQDIM9yGqM+AHhdPgIJGd2piGKPLV8m/1ZrqdbgGsenYlOe3OsifJYLOKbUVT6H1vxuH8CAwEAAQ=="],
+["MFcxCzAJBgNVBAYTAkJFMRkwFwYDVQQKExBHbG9iYWxTaWduIG52LXNhMS0wKwYDVQQDEyRHbG9iYWxTaWduIEF0bGFzIFI0NiBDMlBBIEwxIENBIDIwMjY=", "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAw1qwM+t3izs3sixqBoMDu4c+weJ2B0X8ClB7jGXsuQFy7hKu4EvFiM5jy75BL9N0/XhdSVs1t1hyRSOXe0s4la8fd7lVvLUNsZxcvy4qUuss3bIg5kovHLPjUtqYsN0JKIFC0iZlkdcJJVNqBuEQ9ej+kvZZfG6hPKD4wNE7TB646OtgVpWoYCBPaYPqwU2F+prtsj3cQjCNp6isZCugoOgMkkW1mbhkuyCsUzaHB6LpoxvDspeUvMDFG54HVNwBzwdgPC6xllQpUFQs8RHZFdWED7tVfkUzKdhlDIRLvghiPntpc3YDaA81HWit87+WmPHsru1v3SX06W4EchN+7tEEC6wVAj60Pitno8tEBZDCY1bCmWfnpjXtZu0Oo69xBKTZlz4eC0fSx0glmObAqEQ+84TwC5ZuD8IXXFIZbw7BFO2gG0PmM7+W76NcwhOt3eW8cszlYx07LnXOGNwneIKKtKoie3k3BNrj8u/UipPwl6Rm0wGSrqeiUCU7y3baOqquP9wajyJTWd4PT3XG537GZFefPEDR6GSNuJXDbj6jD1da/JqFfkAdg3Y1izdV0iWPZ25+8kG7kFv19WnZc1AKA/IrVehQfWNv6ZIcA+MtxuDuKSp+8X0P/Ub2fbP1F5lHbpeC4KiCTL9PaYsYHF7td6kuuAW5udbgzEVPzzkCAwEAAQ=="],
+["MEsxCzAJBgNVBAYTAkJFMRkwFwYDVQQKExBHbG9iYWxTaWduIG52LXNhMSEwHwYDVQQDExhHbG9iYWxTaWduIEMyUEEgUm9vdCBFNDY=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEFcvRwf3fwk7nPmkp6+qIlbSrW5BpCsmmaQQCLWW6pvOu9Xy0cWzOQGwGhvUI0cbQdciKZgxe3bG1nZo1nOgayM0qVsRUf5O3NhExpWUcu011AoTkSTQUTK4embU1K7O9"],
+["MFcxCzAJBgNVBAYTAkJFMRkwFwYDVQQKExBHbG9iYWxTaWduIG52LXNhMS0wKwYDVQQDEyRHbG9iYWxTaWduIEF0bGFzIEU0NiBDMlBBIEwxIENBIDIwMjY=", "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAENzO6n/XelnLWHLMqa3GNyjeD7XrNmRk+Yn3H5LkJX8y8FkfgUFRnwW/tql2su4kmDGuxy0frLcNWvfugdUFElxFsLA/S1N9qT5JJYyCge8MFf810wtVPDEfYfqKCJpBt"]
+];
+</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), text == null ? {} : { textContent: text }, props);
+const MAX = 60 * 1024 * 1024;
+
+const VIEWS = {
+  ai: (r) => ['ai', 'Made with AI', `A confirmed company signed this label, and the picture hasn't changed since.`],
+  part: (r) => ['ai', 'Partly made with AI', `A confirmed company signed this label. It says AI was used on part of the picture.`],
+  earlier: (r) => ['ai', 'Made from an AI picture', `A confirmed company signed this label. It shows that an earlier version was made with AI.`],
+  noai: (r) => ['ok', 'Label found, no AI listed', `A confirmed company signed this label. It doesn't mention AI, but a label only lists what the tool chose to record.`],
+  unconfirmed: (r) => [r.ai === 'none' ? 'none' : 'ai', r.ai === 'none' ? 'Label found, signer not confirmed' : 'Label says AI', `The label names a signer, but we couldn't fully confirm it. ${r.ai === 'none' ? "It doesn't mention AI." : 'It says the picture was made with AI, but a label like this could be faked.'}`],
+  changed: () => ['bad', "The label doesn't match", 'The picture or its label was changed after signing, so the label proves nothing about this version.'],
+  note: (r) => ['ai', 'Probably AI', `${r.note} The note isn't signed, so anyone could add or change it.`],
+  none: () => ['none', 'No label found', "That doesn't mean the picture is real. Many AI tools add no label, and screenshots and apps often remove it."],
+  trace: () => ['ai', 'Looks like AI', "There's no label we can confirm, but the hidden pattern matches one we measured in AI pictures. That's a clue, not proof."],
+  damaged: () => ['bad', "The label can't be read", 'This picture has a label, but it is damaged or in a format this page doesn\'t know.'],
+  cannotcheck: () => ['none', "This browser can't check labels", 'Open the page over https, or in a current version of Chrome, Safari, Firefox or Edge.'],
+  unsupported: () => ['none', "This file type isn't supported", 'Use the original JPG, PNG or WebP file. Converting a picture can remove its label.'],
+  toobig: () => ['none', 'This file is too big', 'Choose a picture under 60 MB.'],
+};
+const ACTIONS = { 'c2pa.created': 'Created', 'c2pa.edited': 'Edited', 'c2pa.opened': 'Opened', 'c2pa.placed': 'Added a picture', 'c2pa.cropped': 'Cropped', 'c2pa.resized': 'Resized', 'c2pa.converted': 'Changed the file format', 'c2pa.published': 'Published', 'c2pa.color_adjustments': 'Adjusted colours', 'c2pa.filtered': 'Applied a filter', 'c2pa.watermarked': 'Added a watermark' };
+
+function show(r) {
+  const [tone, title, text] = VIEWS[r.verdict](r), back = $('back');
+  answer = $('answer');
+  answer.replaceChildren(el('h2', title, { className: 'stamp', id: 'stamp' })); answer.dataset.tone = back.dataset.tone = tone;
+  back.replaceChildren(el('h1', title, { id: 'slip-title' }), el('p', text));
+  if (r.actions && r.verdict !== 'changed') {
+    const dl = el('dl'), row = (k, v) => v && dl.append(el('dt', k), el('dd', v));
+    row('Signed by', r.trusted ? 'A company on the official list' : 'Not confirmed');
+    row('Invisible mark', r.mark && 'Yes, according to the label');
+    row('Made from', r.inputs && `${r.inputs} other ${r.inputs === 1 ? 'picture' : 'pictures'}`);
+    if (dl.children.length) back.append(dl);
+    const step = (a) => (a.action === 'c2pa.watermarked' || /watermark/i.test(a.text ?? '') ? 'Added an invisible mark' : a.action === 'c2pa.created' && /AI\b/.test(a.text ?? '') ? 'Created with AI' : ACTIONS[a.action] ?? 'Changed');
+    const steps = r.history.map(step).filter((s, i, all) => all.indexOf(s) === i);
+    if (steps.length) { const ul = el('ul'); steps.slice(0, 12).forEach((s) => ul.append(el('li', s))); back.append(el('h2', 'What the label says'), ul); }
+  }
+  if (r.verdict === 'none' || r.verdict === 'changed' || r.verdict === 'trace') {
+    const ul = el('ul');
+    ['Text and logos: letters that melt together or make no sense', 'Hands, ears and jewellery: extra, missing or mismatched parts', 'Reflections and shadows: they should match the scene', 'Background: people or objects that blend into each other'].forEach((s) => ul.append(el('li', s)));
+    const p = el('p', 'Good AI pictures can pass all of these.');
+    back.append(el('h2', 'What to look at yourself'), ul, p);
+  }
+  $('say').textContent = `${title}. ${text}`;
+}
+
+// --- Look closer: shows the faint detail that is really in the file. ---
+const CAPTIONS = {
+  known: 'Green marks where the known AI pattern is found, drawn larger. Elsewhere the picture is too busy or too flat to tell.',
+  mark: 'Only the pattern: the average of all its repeats in this picture, drawn in the same place. It is likely an invisible mark, but we cannot confirm that.',
+  labelled: 'The file says AI, and this is the faint detail that repeats in it, drawn larger. Real photos can have some too.',
+  notile: "No AI pattern found in this picture. That doesn't prove it is real.",
+  failed: "This picture is too large, or can't be opened, for a closer look.",
+};
+let look = null;
+const grey = (v, spread) => Math.max(0, Math.min(255, 128 + (spread > 0.004 ? (v / (spread * 2.5)) * 127 : 0)));
+function spreadOf(d, step = 1) { let s = 0, n = 0; for (let i = 0; i < d.length; i += step) { const v = Math.max(-12, Math.min(12, d[i])); s += v * v; n++; } return Math.sqrt(s / n); }
+async function prepare(file) {
+  const bmp = await createImageBitmap(file, { colorSpaceConversion: 'none' }), { width: w, height: h } = bmp;
+  if (w * h > 40e6) throw new Error('too large');
+  const c = el('canvas', null, { width: w, height: h }), x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(bmp, 0, 0); bmp.close();
+  const rgba = x.getImageData(0, 0, w, h).data, d = Pattern.detail(rgba, w, h);
+  const tile = Pattern.tile(d, w, h);
+  let sum = 0, n = 0; for (let i = 0; i < rgba.length; i += 404) { sum += .3 * rgba[i] + .59 * rgba[i + 1] + .11 * rgba[i + 2]; n++; }
+  const dim = Math.max(.15, Math.min(.6, 1 - 85 / (sum / n + 1)));
+  const match = Pattern.compare(tile);
+  return { w, h, d, dim, tile, match, known: !!match?.hit, big: BigPattern.compare(rgba, w, h) };
+}
+// Our own colours. Eyes see light against dark far better than colour against colour, so only one side lights up:
+// 128 and below is black, then green, neon green and pale yellow.
+const GRADIENT = (() => {
+  const stops = [[4, 9, 12], [6, 92, 56], [40, 236, 112], [240, 255, 176]], out = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) { const t = Math.max(0, (i - 128) / 127) * 3, a = Math.min(2, Math.floor(t)), f = t - a; for (let c = 0; c < 3; c++) out[i * 3 + c] = stops[a][c] * (1 - f) + stops[a + 1][c] * f; }
+  return out;
+})();
+function paint(canvas, w, h, value) {
+  canvas.width = w; canvas.height = h;
+  const x = canvas.getContext('2d'), im = x.createImageData(w, h);
+  for (let y = 0, o = 0; y < h; y++) for (let i = 0; i < w; i++, o += 4) { const g = Math.round(value(i, y)) * 3; im.data[o] = GRADIENT[g]; im.data[o + 1] = GRADIENT[g + 1]; im.data[o + 2] = GRADIENT[g + 2]; im.data[o + 3] = 255; }
+  x.putImageData(im, 0, 0);
+}
+// Lights the pattern up on top of the picture. The picture stays visible; bright ones are dimmed a little, or neon would not show on them.
+function glow(canvas, w, h, strength) {
+  canvas.width = w; canvas.height = h;
+  const x = canvas.getContext('2d'), im = x.createImageData(w, h), p = im.data, dim = look.dim;
+  for (let y = 0, o = 0; y < h; y++) for (let i = 0; i < w; i++, o += 4) {
+    const t = Math.max(0, Math.min(1, strength(i, y))), on = Math.min(1, t * 1.9), a = on + dim * (1 - on), hot = Math.max(0, t - .45) / .55, k = on / a;
+    p[o] = (30 + 215 * hot) * k; p[o + 1] = (240 + 15 * hot) * k; p[o + 2] = (105 + 70 * hot) * k; p[o + 3] = a * 255;
+  }
+  x.putImageData(im, 0, 0);
+}
+const lit = (level) => (level - 128) / 127;
+// Almost every photo has some faint repeating detail. So it is only drawn when it matches a known AI pattern, or when the file itself says AI.
+const foundPattern = () => !!(look?.known || look?.big?.hit || (look?.saysAI && look.match));
+const saysAI = (r) => ['ai', 'part', 'earlier', 'note'].includes(r.verdict) || (r.verdict === 'unconfirmed' && r.ai !== 'none');
+// Draws the pattern over the picture. The part left of the handle stays original.
+function drawPattern() {
+  const stage = $('stage'); if (!stage) return;
+  stage.querySelector('.layer')?.remove(); stage.classList.remove('comparing');
+  stage.querySelectorAll('.side, .handle, input').forEach((n) => { n.hidden = true; });
+  if (!look) { $('caption').textContent = CAPTIONS.failed; return; }
+  if (!foundPattern()) { $('caption').textContent = CAPTIONS.notile; return; }
+  $('caption').textContent = CAPTIONS[look.big?.hit ? 'mark' : look.known ? 'known' : 'labelled'];
+  const layer = el('canvas', null, { className: 'layer' }), dpr = Math.min(2, devicePixelRatio || 1);
+  const box = stage.getBoundingClientRect(), W = Math.max(1, Math.round(box.width * dpr)), H = Math.max(1, Math.round(box.height * dpr));
+  const side = sideOf(look.big);
+  if (look.big?.hit) {
+    const { P } = look.big.mine, v = flat(look.big.mine), sp = spreadOf(v), n = Math.max(look.w, look.h) > 1500 ? 14 / 2048 : 14 / 1024;
+    const at = (t) => Math.floor((t - Math.floor(t)) * P);
+    glow(layer, W, H, (x, y) => lit(grey(side * v[at((y / H) * look.h * n) * P + at((x / W) * look.w * n)], sp * .75)));
+  } else if (look.known) {
+    paintFound(layer, W, H, 3 * dpr);
+  } else {
+    const { P, data, spread } = look.tile, z = 3 * dpr;
+    glow(layer, W, H, (x, y) => lit(grey(data[(Math.floor(y / z) % P) * P + (Math.floor(x / z) % P)], spread * .55)));
+  }
+  stage.querySelector('img').after(layer);
+  stage.querySelectorAll('.side, .handle, input').forEach((n) => { n.hidden = false; });
+  stage.classList.add('comparing');
+}
+// --- Before and after handle. A real range input carries the value, so the keyboard and screen readers work too. ---
+function buildStage(img) {
+  const stage = el('div', null, { className: 'stage', id: 'stage' }), side = (cls, text) => { const d = el('div', null, { className: `side ${cls}` }); d.append(el('span', text)); return d; };
+  const range = el('input', null, { type: 'range', min: 0, max: 100, step: 1, value: 100 }), handle = el('div', null, { className: 'handle' });
+  range.setAttribute('aria-label', 'Compare the original with the pattern');
+  handle.innerHTML = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 16l-8 8 8 8M30 16l8 8-8 8"/></svg>';
+  stage.append(img, side('before', 'Original'), side('after', 'Pattern'), range, handle);
+  range.addEventListener('input', () => moveCut(Number(range.value)));
+  const drag = (e) => { const b = stage.getBoundingClientRect(); moveCut(((e.clientX - b.left) / b.width) * 100); };
+  // A finger may only be scrolling the page, so wait until it moves sideways, or lifts without moving.
+  let from = null, dragging = null;
+  const start = (e) => { from = null; dragging = e.pointerId; stage.setPointerCapture(e.pointerId); range.focus({ preventScroll: true, focusVisible: false }); drag(e); };
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.button || !e.isPrimary || !stage.classList.contains('comparing')) return;
+    if (e.pointerType === 'touch') from = { x: e.clientX, y: e.clientY, id: e.pointerId }; else start(e);
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (from) { if (e.pointerId === from.id && Math.abs(e.clientX - from.x) > 5) start(e); }
+    else if (dragging === e.pointerId) drag(e);
+  });
+  stage.addEventListener('pointerup', (e) => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6) start(e); from = dragging = null; });
+  stage.addEventListener('pointercancel', () => { from = dragging = null; });
+  return stage;
+}
+function moveCut(percent, reveal = false) {
+  const stage = $('stage'), range = stage.querySelector('input'), v = Math.max(0, Math.min(100, percent));
+  stage.classList.toggle('reveal', reveal); stage.style.setProperty('--cut', `${v}%`);
+  range.value = v; range.setAttribute('aria-valuetext', `${Math.round(v)}% original, ${Math.round(100 - v)}% pattern`);
+}
+// Lights up the small known tile, only where it is really found.
+function paintFound(canvas, W, H, zoom) {
+  look.map ??= Pattern.where(look.d, look.w, look.h, look.match.tile);
+  const { nx, ny, z } = look.map, { data, spread } = look.tile, at = (a, b) => z[Math.max(0, Math.min(ny - 1, b)) * nx + Math.max(0, Math.min(nx - 1, a))];
+  glow(canvas, W, H, (px, py) => {
+    const fx = (px / W) * look.w / 16 - .5, fy = (py / H) * look.h / 16 - .5, ax = Math.floor(fx), ay = Math.floor(fy), u = fx - ax, v = fy - ay;
+    const s = (at(ax, ay) * (1 - u) + at(ax + 1, ay) * u) * (1 - v) + (at(ax, ay + 1) * (1 - u) + at(ax + 1, ay + 1) * u) * v;
+    return Math.max(0, Math.min(1, (s - 3) / 1.5)) * lit(grey(data[(Math.floor(py / zoom) % 16) * 16 + (Math.floor(px / zoom) % 16)], spread * .55));
+  });
+}
+// Green carries the pattern best. The most usual level becomes zero, so it stays dark.
+const flat = ({ rgb }) => { const base = Float32Array.from(rgb[1]).sort()[rgb[1].length >> 1]; return rgb[1].map((v) => v - base); };
+// White pictures can only get darker, so there the blobs are the dark side. Light up whichever side stands out.
+const sideOf = (big) => { if (!big?.hit) return 1; const v = flat(big.mine), sp = spreadOf(v) || 1; let s = 0; for (const x of v) s += (x / sp) ** 3; return s / v.length < -0.3 ? -1 : 1; };
+// Side by side: one repeat of the large pattern, from this picture and from our reference.
+function showBig() {
+  const box = el('div', null, { className: 'match' }), pct = Math.round(look.big.alike * 100);
+  const swatch = (t, label) => {
+    const c = el('canvas'), f = el('figure'), v = flat(t), sp = spreadOf(v) * .75, side = sideOf(look.big);
+    paint(c, t.P * 2, t.P * 2, (x, y) => grey(side * v[(y % t.P) * t.P + (x % t.P)], sp)); c.setAttribute('role', 'img'); c.setAttribute('aria-label', label); f.append(c, el('figcaption', label)); return f;
+  };
+  box.append(el('h2', 'Hidden pattern'), swatch(look.big.mine, 'In your picture'), swatch(look.big.ref, 'In our AI picture'),
+    el('p', `Found. It repeats every ${Math.round((1024 / 14) * (Math.max(look.w, look.h) > 1500 ? 2 : 1))} pixels, in the same place as in our reference, and is ${pct}% alike.`));
+  $('back').querySelector('p').after(box);
+}
+function showMatch() {
+  if (look?.big?.hit) return showBig();
+  const m = look?.match; if (!m) return;
+  if (!m.hit && !look.saysAI) {
+    const none = el('div', null, { className: 'match' }), close = Math.max(0, Math.round(m.score * 100));
+    none.append(el('h2', 'Hidden pattern'), el('p', `No AI pattern found. The closest one we know is ${close}% alike${m.score > m.need ? ', but far too faint to count' : `, and we need ${Math.round(m.need * 100)}%`}. Re\u2011saving an AI picture can erase its pattern.`));
+    $('back').querySelector('p').after(none); return;
+  }
+  const box = el('div', null, { className: 'match' }), pct = Math.max(0, Math.round(m.score * 100)), need = Math.round(m.need * 100);
+  const swatch = (data, label) => {
+    const c = el('canvas', null), f = el('figure'), sp = Math.sqrt(data.reduce((a, v) => a + v * v, 0) / 256);
+    paint(c, 32, 32, (x, y) => grey(data[(y & 15) * 16 + (x & 15)], sp * .55)); c.setAttribute('role', 'img'); c.setAttribute('aria-label', label);
+    f.append(c, el('figcaption', label)); return f;
+  };
+  const meter = el('div', null, { className: `meter${m.hit ? ' hit' : ''}` }), bar = el('i'), mark = el('b'); meter.setAttribute('aria-hidden', 'true');
+  bar.style.width = `${Math.min(100, pct)}%`; mark.style.left = `${need}%`; meter.append(bar, mark);
+  box.append(el('h2', 'Hidden pattern'), swatch(look.tile.data, 'In your picture'), swatch(m.tile, 'In our AI pictures'), meter,
+    el('p', m.hit ? `${pct}% alike. We call it a match above ${need}%.` : `${pct}% alike. It is not one of the patterns we know, so the AI verdict comes from the file, not from this.`));
+  $('back').querySelector('p').after(box);
+}
+// The details stay out of the way until they are asked for.
+const phone = matchMedia('(max-width: 40rem) and (min-height: 30rem)');
+function offerDetails() {
+  document.querySelector('.more')?.remove();
+  const open = el('button', 'See the details', { type: 'button', className: 'more' }); open.setAttribute('aria-haspopup', 'dialog');
+  open.addEventListener('click', () => { $('slip').showModal(); $('feed').scrollTop = 0; });
+  phone.onchange = () => (phone.matches ? $('choose').prepend(open) : $('answer').append(open));
+  phone.onchange();
+}
+$('close').addEventListener('click', () => $('slip').close());
+// Safari has no closedby yet, so close on a click outside the slip ourselves.
+if (!('closedBy' in HTMLDialogElement.prototype)) $('slip').addEventListener('click', (e) => {
+  const b = $('slip').getBoundingClientRect();
+  if (e.target === $('slip') && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) $('slip').close();
+});
+let sizing; addEventListener('resize', () => { clearTimeout(sizing); sizing = setTimeout(() => { if (look) drawPattern(); }, 150); });
+
+let turn = 0, url;
+async function check(file) {
+  if (!file) return;
+  const mine = ++turn;
+  $('slip').close(); document.querySelector('.more')?.remove(); $('answer').replaceChildren(); $('caption').textContent = 'Reading the picture\u2026'; document.body.classList.add('loaded');
+  if (url) URL.revokeObjectURL(url);
+  url = URL.createObjectURL(file);
+  const img = el('img', null, { alt: `Your picture: ${file.name}`, src: url, draggable: false }), stage = buildStage(img);
+  const shown = new Promise((done) => {
+    img.onload = () => { stage.style.setProperty('--ratio', img.naturalWidth / img.naturalHeight); done(); };
+    img.onerror = () => { stage.replaceWith(el('p', "This picture can't be shown")); done(); };
+  });
+  $('picture').classList.remove('empty'); $('picture').replaceChildren(stage);
+  look = null; stage.querySelectorAll('.side, .handle, input').forEach((n) => { n.hidden = true; });
+  let r;
+  try { r = file.size > MAX ? { verdict: 'toobig' } : await LabelReader.read(new Uint8Array(await file.arrayBuffer()), TRUST_LIST); }
+  catch { r = { verdict: 'damaged' }; }
+  if (mine !== turn) return;
+  if (r.verdict === 'unsupported' || r.verdict === 'toobig') { show(r); $('caption').textContent = VIEWS[r.verdict](r)[2]; return; }
+  const [ready] = await Promise.all([prepare(file).catch(() => null), shown]);
+  if (mine !== turn) return;
+  // The pattern only speaks when the label can't: a signed label is far stronger evidence.
+  if ((ready?.known || ready?.big?.hit) && ['none', 'damaged'].includes(r.verdict)) r = { verdict: 'trace' };
+  show(r);
+  look = ready; if (look) look.saysAI = saysAI(r); showMatch(); offerDetails();
+  drawPattern();
+  if (look && $('stage')) { void $('stage').offsetWidth; moveCut(50, true); }
+}
+$('picture').addEventListener('click', () => { if ($('picture').classList.contains('empty')) $('file').click(); });
+$('file').addEventListener('change', (e) => { check(e.target.files[0]); e.target.value = ''; });
+let depth = 0;
+const over = (on) => $('print').classList.toggle('over', on);
+addEventListener('dragenter', (e) => { e.preventDefault(); depth++; over(true); });
+addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; over(false); } });
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => { e.preventDefault(); depth = 0; over(false); check(e.dataTransfer.files[0]); });
+</script>
+</body>
+</html>
