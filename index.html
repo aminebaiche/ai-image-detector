@@ -518,9 +518,10 @@ const Pattern = (() => {
     return { P, data: avg, spread, strength: all > 0 ? spread / (all / Math.sqrt(used)) : 0 };
   }
   // Measured from AI pictures made by the owner of this page (25 Dec 2026): the average of what repeats in two, then in three others.
+  // `any` is far stricter than `fixed`: WebP compression alone reached 0.45 in another place, but never in the right one (27 Dec 2026).
   // `least`: how strong the tile must be. Enlarged or re-saved photos can have a faint tile of a similar shape (0.055 at most in our tests).
   const KNOWN = [
-    { least: 0.06, fixed: 0.35, any: 0.45, tile: 'Bu3T5Nrk9A8cGMXez9r0CPbJ9DMe6Og++OLsJxUBCgPo4RR1EdrpRujaGX8bA/YlNPGyJxHjDiAk0J0cCwMrAdHrCAQeAQEE8u3t3xMpOOQR3tEj17O8OCTbwhnJz9skB/jVLPnb82sO17E18uoaTAbUEfUm97caC+EWCDP1yQQjGAbu0v/+Fx0iABbq7RAFDO3oJfUh80Xj5+Y9EAAJK+/uC03l/vNV4OwXWPQFCDQW0snn0tT69Qa8iObv1RPk6AQjEQ0lHgb3BxwiLioS6xjw7iy/1vo1Au3tMdjfCh8NGAAu2/8+U9713TPpEmZS7eL56Q/0tQMC4g/2FPDn/A==' },
+    { least: 0.06, fixed: 0.35, any: 0.65, tile: 'Bu3T5Nrk9A8cGMXez9r0CPbJ9DMe6Og++OLsJxUBCgPo4RR1EdrpRujaGX8bA/YlNPGyJxHjDiAk0J0cCwMrAdHrCAQeAQEE8u3t3xMpOOQR3tEj17O8OCTbwhnJz9skB/jVLPnb82sO17E18uoaTAbUEfUm97caC+EWCDP1yQQjGAbu0v/+Fx0iABbq7RAFDO3oJfUh80Xj5+Y9EAAJK+/uC03l/vNV4OwXWPQFCDQW0snn0tT69Qa8iObv1RPk6AQjEQ0lHgb3BxwiLioS6xjw7iy/1vo1Au3tMdjfCh8NGAAu2/8+U9713TPpEmZS7eL56Q/0tQMC4g/2FPDn/A==' },
     { least: 0.08, fixed: 0.8, any: 0.8, tile: 'tBe5WpMYq1qnJqtTlSe4I7Yr+WuhLOJWsUnecbhH9xmpFe5GkSjEXqQmwk+oOeQU7A3ja6IR6FK8J9NzxCzxNdDx0l6pHulnzPO3VJ8r/xix/PUygR/iQZTz0DSPH/cS6UH+WrAt92a9O+BvxD0SQNgB6kqmEddxwAnVQqoaxB/qOQJNnRjdbbUn63C6KeQusBfqK7AJ9T2aKfI7mxTuE9YY/06wJPxeqjMVcrg6+Um9C89Zsf3bQ6XrvleXAeod0yLqXcUwEWK+K+9sziHVPuoS2zCOB/hOrgXrSIod9zHhDsFEnx/0TpwP3FKjHPg44RX4Xq9J5njGBcRuwC7bZQ==' },
   ].map((g) => ({ ...g, tile: Float32Array.from(atob(g.tile), (c) => (c.charCodeAt(0) << 24) >> 24) }));
   // How close is the repeating tile to the known one? `any` allows for a cropped picture, where the tile starts elsewhere.
@@ -725,11 +726,19 @@ function show(r) {
 const CAPTIONS = {
   known: 'Green marks where the known AI pattern is found, drawn larger. Elsewhere the picture is too busy or too flat to tell.',
   mark: 'Only the pattern: the average of all its repeats in this picture, drawn in the same place. It is likely an invisible mark, but we cannot confirm that.',
+  webp: "No AI pattern found. WebP compression leaves its own repeating marks, so a faint AI pattern can't be told apart here.",
   labelled: 'The file says AI, and this is the faint detail that repeats in it, drawn larger. Real photos can have some too.',
   notile: "No AI pattern found in this picture. That doesn't prove it is real.",
   failed: "This picture is too large, or can't be opened, for a closer look.",
 };
 let look = null;
+// Lossy WebP files keep their picture in a 'VP8 ' chunk (lossless ones use 'VP8L').
+function isLossyWebP(b) {
+  const id = (i) => String.fromCharCode(...b.subarray(i, i + 4));
+  if (id(0) !== 'RIFF' || id(8) !== 'WEBP') return false;
+  for (let i = 12; i + 8 <= b.length;) { if (id(i) === 'VP8 ') return true; const n = (b[i + 4] | b[i + 5] << 8 | b[i + 6] << 16 | b[i + 7] << 24) >>> 0; i += 8 + n + (n & 1); }
+  return false;
+}
 const grey = (v, spread) => Math.max(0, Math.min(255, 128 + (spread > 0.004 ? (v / (spread * 2.5)) * 127 : 0)));
 function spreadOf(d, step = 1) { let s = 0, n = 0; for (let i = 0; i < d.length; i += step) { const v = Math.max(-12, Math.min(12, d[i])); s += v * v; n++; } return Math.sqrt(s / n); }
 async function prepare(file) {
@@ -769,7 +778,8 @@ function glow(canvas, w, h, strength) {
 }
 const lit = (level) => (level - 128) / 127;
 // Almost every photo has some faint repeating detail. So it is only drawn when it matches a known AI pattern, or when the file itself says AI.
-const foundPattern = () => !!(look?.known || look?.big?.hit || (look?.saysAI && look.match));
+// In a lossy WebP file the repeating detail comes from the compression, so there only a known pattern counts.
+const foundPattern = () => !!(look?.known || look?.big?.hit || (look?.saysAI && look.match && !look.webp));
 const saysAI = (r) => ['ai', 'part', 'earlier', 'note'].includes(r.verdict) || (r.verdict === 'unconfirmed' && r.ai !== 'none');
 // Draws the pattern over the picture. The part left of the handle stays original.
 function drawPattern() {
@@ -777,7 +787,7 @@ function drawPattern() {
   stage.querySelector('.layer')?.remove(); stage.classList.remove('comparing');
   stage.querySelectorAll('.side, .handle, input').forEach((n) => { n.hidden = true; });
   if (!look) { $('caption').textContent = CAPTIONS.failed; return; }
-  if (!foundPattern()) { $('caption').textContent = CAPTIONS.notile; return; }
+  if (!foundPattern()) { $('caption').textContent = CAPTIONS[look.saysAI && look.webp ? 'webp' : 'notile']; return; }
   $('caption').textContent = CAPTIONS[look.big?.hit ? 'mark' : look.known ? 'known' : 'labelled'];
   const layer = el('canvas', null, { className: 'layer' }), dpr = Math.min(2, devicePixelRatio || 1);
   const box = stage.getBoundingClientRect(), W = Math.max(1, Math.round(box.width * dpr)), H = Math.max(1, Math.round(box.height * dpr));
@@ -853,7 +863,7 @@ function showBig() {
 function showMatch() {
   if (look?.big?.hit) return showBig();
   const m = look?.match; if (!m) return;
-  if (!m.hit && !look.saysAI) {
+  if (!m.hit && (!look.saysAI || look.webp)) {
     const none = el('div', null, { className: 'match' }), close = Math.max(0, Math.round(m.score * 100));
     none.append(el('h2', 'Hidden pattern'), el('p', `No AI pattern found. The closest one we know is ${close}% alike${m.score > m.need ? ', but far too faint to count' : `, and we need ${Math.round(m.need * 100)}%`}. Re\u2011saving an AI picture can erase its pattern.`));
     $('back').querySelector('p').after(none); return;
@@ -901,8 +911,11 @@ async function check(file) {
   });
   $('picture').classList.remove('empty'); $('picture').replaceChildren(stage);
   look = null; stage.querySelectorAll('.side, .handle, input').forEach((n) => { n.hidden = true; });
-  let r;
-  try { r = file.size > MAX ? { verdict: 'toobig' } : await LabelReader.read(new Uint8Array(await file.arrayBuffer()), TRUST_LIST); }
+  let r, webp = false;
+  try {
+    if (file.size > MAX) r = { verdict: 'toobig' };
+    else { const bytes = new Uint8Array(await file.arrayBuffer()); webp = isLossyWebP(bytes); r = await LabelReader.read(bytes, TRUST_LIST); }
+  }
   catch { r = { verdict: 'damaged' }; }
   if (mine !== turn) return;
   if (r.verdict === 'unsupported' || r.verdict === 'toobig') { show(r); $('caption').textContent = VIEWS[r.verdict](r)[2]; return; }
@@ -911,7 +924,7 @@ async function check(file) {
   // The pattern only speaks when the label can't: a signed label is far stronger evidence.
   if ((ready?.known || ready?.big?.hit) && ['none', 'damaged'].includes(r.verdict)) r = { verdict: 'trace' };
   show(r);
-  look = ready; if (look) look.saysAI = saysAI(r); showMatch(); offerDetails();
+  look = ready; if (look) { look.saysAI = saysAI(r); look.webp = webp; } showMatch(); offerDetails();
   drawPattern();
   if (look && $('stage')) { void $('stage').offsetWidth; moveCut(50, true); }
 }

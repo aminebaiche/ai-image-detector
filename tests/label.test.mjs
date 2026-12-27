@@ -207,7 +207,24 @@ test('a pattern is drawn for a known match or a file that says AI, never for a p
   for (const v of ['ai', 'part', 'earlier', 'note']) assert.equal(saysAI({ verdict: v }), true);
   for (const v of ['none', 'noai', 'changed', 'damaged']) assert.equal(saysAI({ verdict: v }), false);
   assert.equal(saysAI({ verdict: 'unconfirmed', ai: 'full' }), true); assert.equal(saysAI({ verdict: 'unconfirmed', ai: 'none' }), false);
-  assert.match(html, /if \(!foundPattern\(\)\)/); assert.match(html, /if \(!m\.hit && !look\.saysAI\)/); // picture and details agree
+  assert.match(html, /if \(!foundPattern\(\)\)/); assert.match(html, /if \(!m\.hit && \(!look\.saysAI \|\| look\.webp\)\)/); // picture and details agree
+});
+
+test('WebP compression is never shown as an AI pattern', () => {
+  const src = html.match(/const foundPattern = [^\n]+/)[0], found = (look) => new Function('look', `${src}; return foundPattern();`)(look);
+  const webp = { known: false, big: null, match: { hit: false }, saysAI: true, webp: true };
+  assert.equal(found(webp), false); assert.equal(found({ ...webp, webp: false }), true);
+  assert.equal(found({ ...webp, known: true }), true); // a pattern we know still counts
+  const lossy = new Function(`${html.match(/function isLossyWebP[\s\S]+?\n}\n/)[0]}; return isLossyWebP;`)();
+  const chunk = (id, n) => { const b = Buffer.alloc(8 + n + (n & 1)); b.write(id, 'latin1'); b.writeUInt32LE(n, 4); return b; };
+  const file = (...c) => new Uint8Array(Buffer.concat([Buffer.from('RIFF\0\0\0\0WEBP', 'latin1'), ...c]));
+  assert.equal(lossy(file(chunk('VP8 ', 10))), true); assert.equal(lossy(file(chunk('VP8X', 10), chunk('ICCP', 7), chunk('VP8 ', 10))), true);
+  assert.equal(lossy(file(chunk('VP8L', 10))), false); assert.equal(lossy(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), false); assert.equal(lossy(new Uint8Array(0)), false);
+  // the same known pattern, half hidden: enough in its own place, not enough anywhere else
+  const raw = [...html.matchAll(/any: 0\.\d+, tile: '([^']+)'/g)].map((m) => new Int8Array(Buffer.from(m[1], 'base64')))[0];
+  let seed = 5; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) - 0.5, len = (a) => Math.hypot(...a);
+  const noise = Array.from({ length: 256 }, rnd), k = len(raw) / len(noise) * 1.6, at = (dy, dx) => Float32Array.from(noise, (v, i) => v * k + raw[(((i >> 4) + dy) & 15) * 16 + ((i + dx) & 15)]);
+  assert.equal(Pattern.known({ P: 16, spread: .12, data: at(0, 0) }), true); assert.equal(Pattern.known({ P: 16, spread: .12, data: at(5, 11) }), false);
 });
 
 test('the pattern is the only view: there are no filters to choose', () => {
