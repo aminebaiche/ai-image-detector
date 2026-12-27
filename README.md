@@ -2,7 +2,7 @@
 
 Is this image AI? Drop in a picture and check it for the hidden label or pattern that some AI tools leave behind.
 
-**Try it: https://am1n3x.github.io/ai-image-detector/**
+**Try it: https://aminebaiche.github.io/ai-image-detector/**
 
 Free, no account, and your picture never leaves your device.
 
