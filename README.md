@@ -8,8 +8,6 @@ Free, no account, and your picture never leaves your device.
 
 ![Left: an AI picture of an orange and white cat under cherry blossoms. Right: the same picture in the dark, covered by a grid of glowing green marks.](docs/cat-and-watermark.jpg)
 
-Cat picture: [SpacePrompts](https://www.spaceprompts.com/)
-
 ## What is a hidden pattern?
 
 A picture is a big table of numbers. Each pixel has a value from 0 (black) to 255 (full brightness) for red, green and blue.
@@ -69,3 +67,7 @@ To run the tests, you need [Node.js](https://nodejs.org):
 ```sh
 node --test tests/label.test.mjs
 ```
+
+---
+
+Cat picture: [SpacePrompts](https://www.spaceprompts.com/)
